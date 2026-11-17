@@ -17,13 +17,14 @@ import java.util.Map;
 @Service
 public class SystemStatusService {
 
-    /** All 18 tables defined in schema.sql. */
+    /** All 19 tables defined in schema.sql. */
     public static final List<String> EXPECTED_TABLES = List.of(
             "roles", "departments", "users", "user_roles",
             "categories", "suppliers", "supplier_categories",
             "approval_rules", "budgets", "purchase_requisitions", "requisition_items", "approval_steps",
             "purchase_orders", "po_items", "po_status_history", "supplier_performance",
-            "audit_logs", "notifications");
+            "audit_logs", "notifications",
+            "purchase_requests");
 
     private final DataSource dataSource;
     private final JdbcTemplate jdbcTemplate;

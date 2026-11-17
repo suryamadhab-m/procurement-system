@@ -3,7 +3,9 @@
 Infosys Springboard Internship – Vidzai Digital
 Java 17 · Spring Boot 3.5 · Hibernate / Spring Data JPA · MySQL 8 · Swagger/OpenAPI
 
-**Status:** Milestone 1 (Weeks 1–2): environment setup and database schema
+**Status:** Milestone 1. Environment setup ✓ · Database schema ✓ · **Purchase Request module (CRUD + status) ✓**
+
+➡ Purchase Request APIs, validations and Postman tests: see [`docs/purchase-request-module.md`](docs/purchase-request-module.md)
 
 ---
 
@@ -39,19 +41,19 @@ You do **not** need to create the database. `createDatabaseIfNotExist=true` crea
 ## 4. Run it
 
 Right-click `ProcurementApplication.java` and choose **Run**. On startup:
-- `schema.sql` creates all 18 tables
+- `schema.sql` creates all 19 tables
 - `data.sql` loads roles, departments, categories, approval rules and budgets
 
 Then open:
 
 | URL | What you should see |
 |---|---|
-| http://localhost:8080/api/system/status | `"schemaReady": true`, `"tablesPresent": "18/18"` |
+| http://localhost:8080/api/system/status | `"schemaReady": true`, `"tablesPresent": "19/19"` |
 | http://localhost:8080/swagger-ui.html | Swagger UI with the System and Master Data APIs |
 | http://localhost:8080/api/master/departments | 5 departments read through Hibernate |
 | http://localhost:8080/actuator/health | `"status": "UP"` |
 
-In MySQL Workbench, `procurement_db` will show all 18 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
+In MySQL Workbench, `procurement_db` will show all 19 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
 
 ### No MySQL yet?
 Run with the in-memory H2 database instead:
@@ -64,7 +66,7 @@ In IntelliJ you can instead set *Active profiles* = `h2` in the run configuratio
 ```
 mvn test
 ```
-The tests check that all 18 tables are created and that the seed data loads through JPA.
+The tests check that all 19 tables are created and that the seed data loads through JPA.
 
 ## 5. Push to GitHub
 
@@ -101,12 +103,12 @@ src/main/java/com/vidzai/procurement
 ├── dto/           Request/response objects (from Milestone 2)
 └── exception/     Global JSON error handling
 src/main/resources
-├── schema.sql     18-table MySQL schema (single source of truth)
+├── schema.sql     19-table MySQL schema (single source of truth)
 ├── data.sql       Master/seed data
 └── application.properties
 ```
 
-## Database at a glance (18 tables)
+## Database at a glance (19 tables)
 
 | Group | Tables |
 |---|---|
@@ -115,5 +117,6 @@ src/main/resources
 | Module 2 – Workflow | approval_rules, budgets, purchase_requisitions, requisition_items, approval_steps |
 | Module 3 – Purchase orders | purchase_orders, po_items, po_status_history, supplier_performance |
 | Module 5 – Audit & alerts | audit_logs, notifications |
+| Purchase Request module (built) | purchase_requests |
 
 Seeded approval chain: **Manager (all) → Procurement review (all) → Finance (≥ ₹1,00,000)**. You can change it in `approval_rules` without touching code.

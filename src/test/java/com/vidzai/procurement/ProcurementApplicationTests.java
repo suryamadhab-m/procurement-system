@@ -26,7 +26,7 @@ class ProcurementApplicationTests {
     private DepartmentRepository departmentRepository;
 
     @Test
-    void allEighteenTablesAreCreated() {
+    void allTablesAreCreated() {
         Map<String, Object> status = systemStatusService.getStatus();
         assertThat(status.get("schemaReady")).isEqualTo(true);
     }
