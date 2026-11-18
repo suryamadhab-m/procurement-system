@@ -2,7 +2,7 @@
 --  Enterprise Procurement System - Database Schema (MySQL 8)
 --  Milestone 1 deliverable: procurement database schema
 --
---  18 tables in 5 groups:
+--  19 tables in 6 groups:
 --    A. Users & organisation : roles, departments, users, user_roles
 --    B. Master data (Mod 1)  : categories, suppliers, supplier_categories
 --    C. Workflow (Mod 2)     : approval_rules, budgets, purchase_requisitions,
@@ -10,6 +10,7 @@
 --    D. Purchase orders (M3) : purchase_orders, po_items, po_status_history,
 --                              supplier_performance
 --    E. Audit & alerts (M5)  : audit_logs, notifications
+--    F. Purchase Request module (weekend assignment): purchase_requests
 --
 --  Status columns use VARCHAR + CHECK (not MySQL ENUM) so that Java enums
 --  map cleanly with @Enumerated(EnumType.STRING).
@@ -310,4 +311,25 @@ CREATE TABLE IF NOT EXISTS notifications (
     email_sent     BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- ---------------------------------------------------------------------
+-- F. PURCHASE REQUEST MODULE (weekend assignment - simplified module)
+--    Mapped by entity/PurchaseRequest.java
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS purchase_requests (
+    request_id      BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    requester_name  VARCHAR(100)  NOT NULL,
+    department      VARCHAR(50)   NOT NULL,
+    item_name       VARCHAR(150)  NOT NULL,
+    category        VARCHAR(100)  NOT NULL,
+    quantity        INT           NOT NULL,
+    estimated_price DECIMAL(15,2) NOT NULL,           -- estimated price per item
+    justification   VARCHAR(500)  NOT NULL,
+    status          VARCHAR(20)   NOT NULL DEFAULT 'PENDING',
+    created_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_preq_quantity CHECK (quantity > 0),
+    CONSTRAINT chk_preq_price    CHECK (estimated_price > 0),
+    CONSTRAINT chk_preq_status   CHECK (status IN ('PENDING','APPROVED','REJECTED','CANCELLED'))
 );

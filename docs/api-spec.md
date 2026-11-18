@@ -1,0 +1,258 @@
+# API Specification – Enterprise Procurement System
+
+**Owner:** Vedant (Role 4 – API design)
+
+This document lists the REST APIs the system will expose, the rules every API follows, and full request/response examples for four key endpoints. The machine-readable version of those four endpoints is in [`openapi.yaml`](openapi.yaml).
+
+Roles allowed come from Amar's role–permission matrix (`role-permission-matrix.md`). Status values come from Tejas's workflow design (`workflow-design.md`).
+
+---
+
+## 1. Conventions
+
+| Rule | Value |
+|---|---|
+| Base URL | `http://localhost:8080` (local) · all APIs start with **`/api`** |
+| Format | JSON in and out (`Content-Type: application/json`) |
+| Naming | Plural nouns for resources (`/api/suppliers`, `/api/requisitions`); actions as sub-paths (`/submit`, `/approve`) |
+| Authentication | `Authorization: Bearer <JWT>` on every request except login |
+| Paging | Lists accept `?page=0&size=20`; the response includes `totalElements` and `totalPages` |
+| Dates | ISO-8601, e.g. `2026-11-17T10:30:00` |
+| Money | Decimal numbers with 2 places, currency INR |
+
+### Status codes
+
+| Code | Meaning | Example |
+|---|---|---|
+| 200 OK | Request succeeded | Get a requisition |
+| 201 Created | New resource created | Create a requisition |
+| 400 Bad Request | Invalid input | Quantity is 0 |
+| 401 Unauthorized | Not logged in or token expired | Missing token |
+| 403 Forbidden | Logged in but role not allowed | Employee tries to approve |
+| 404 Not Found | ID does not exist | Requisition 999 |
+| 409 Conflict | Action not allowed in the current state | Editing an APPROVED requisition |
+
+### Error format
+Every error uses the same structure (produced by `GlobalExceptionHandler`):
+
+```json
+{
+  "timestamp": "2026-11-17T10:30:00",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "details": {
+    "items[0].quantity": "Quantity must be greater than zero"
+  }
+}
+```
+
+---
+
+## 2. Endpoint list
+
+Role abbreviations: **Emp** = Employee · **Mgr** = Manager · **Proc** = Procurement Officer · **Fin** = Finance · **Admin**. "All" means any logged-in user.
+
+### 2.1 Authentication
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| POST | `/api/auth/login` | Log in with email + password, returns a JWT | Public |
+| GET | `/api/users/me` | Details and roles of the logged-in user | All |
+
+### 2.2 Suppliers and categories (Module 1)
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| GET | `/api/suppliers?status=` | List suppliers (filter by status) | All |
+| POST | `/api/suppliers` | Register a supplier (status PENDING_VERIFICATION) | Proc, Admin |
+| GET | `/api/suppliers/{id}` | Supplier details | All |
+| PUT | `/api/suppliers/{id}` | Update supplier details | Proc, Admin |
+| PATCH | `/api/suppliers/{id}/status` | Verify, suspend or blacklist | Proc, Admin |
+| GET | `/api/categories` | List procurement categories | All |
+| POST | `/api/categories` | Add a category | Admin |
+
+### 2.3 Requisitions (Module 2)
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| POST | `/api/requisitions` | Create a requisition (status DRAFT) | Emp, Mgr, Proc, Fin |
+| GET | `/api/requisitions?status=` | List requisitions (employees see only their own) | All |
+| GET | `/api/requisitions/{id}` | Requisition with items | Requester, approvers, Proc, Fin, Admin |
+| PUT | `/api/requisitions/{id}` | Edit (only DRAFT or RETURNED) | Requester |
+| POST | `/api/requisitions/{id}/submit` | Submit for approval → PENDING_MANAGER | Requester |
+| POST | `/api/requisitions/{id}/cancel` | Cancel (only DRAFT or SUBMITTED) | Requester |
+
+### 2.4 Approvals (Module 2)
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| GET | `/api/approvals/pending` | My approval queue | Mgr, Proc, Fin |
+| POST | `/api/approvals/{stepId}/approve` | Approve this level | Approver of that level (L1 Mgr, L2 Proc, L3 Fin) |
+| POST | `/api/approvals/{stepId}/reject` | Reject (comment required) | Approver of that level |
+| POST | `/api/approvals/{stepId}/return` | Return for changes (comment required) | Approver of that level |
+| GET | `/api/requisitions/{id}/approval-history` | All approval steps and decisions | Requester, approvers, Admin |
+
+### 2.5 Purchase orders (Module 3)
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| POST | `/api/purchase-orders` | Create a PO from an APPROVED requisition | Proc |
+| GET | `/api/purchase-orders?status=` | List POs | Proc, Fin, Admin |
+| GET | `/api/purchase-orders/{id}` | PO with items | Proc, Fin, Admin, requester |
+| PATCH | `/api/purchase-orders/{id}/status` | Change status (SENT, CONFIRMED, CLOSED, CANCELLED) | Proc |
+| POST | `/api/purchase-orders/{id}/receipts` | Record delivered quantities | Proc |
+| GET | `/api/purchase-orders/{id}/timeline` | Status history | Proc, Fin, Admin, requester |
+
+### 2.6 Reports (Module 4)
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| GET | `/api/reports/spend?groupBy=&from=&to=` | Spend by department / category / supplier | Mgr, Proc, Fin, Admin |
+| GET | `/api/reports/supplier-performance` | Supplier scorecards | Mgr, Proc, Fin, Admin |
+| GET | `/api/reports/budget-utilization` | Budget used vs allocated per department | Mgr, Proc, Fin, Admin |
+| GET | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report | Mgr, Proc, Fin, Admin |
+
+### 2.7 Administration
+
+| Method | URL | Purpose | Roles allowed |
+|---|---|---|---|
+| GET / POST / PUT | `/api/admin/users` | Manage users and their roles | Admin |
+| GET / POST / PUT | `/api/admin/approval-rules` | Manage approval levels and limits | Admin |
+
+---
+
+## 3. Key endpoints in detail
+
+### 3.1 Create a requisition — `POST /api/requisitions`
+**Roles:** Emp, Mgr, Proc, Fin · **Success:** 201 Created
+
+Request:
+```json
+{
+  "title": "Laptops for new project team",
+  "justification": "Required for new project team members.",
+  "categoryId": 1,
+  "priority": "HIGH",
+  "neededBy": "2026-12-15",
+  "items": [
+    {
+      "itemName": "Laptop",
+      "specification": "16 GB RAM, 512 GB SSD",
+      "quantity": 5,
+      "unit": "NOS",
+      "estimatedUnitPrice": 50000.00,
+      "preferredSupplierId": null
+    }
+  ]
+}
+```
+
+Response `201 Created`:
+```json
+{
+  "id": 1,
+  "prNumber": "PR-2026-00001",
+  "title": "Laptops for new project team",
+  "requester": { "id": 7, "fullName": "Rahul" },
+  "department": "IT",
+  "category": "IT Hardware",
+  "priority": "HIGH",
+  "status": "DRAFT",
+  "totalAmount": 250000.00,
+  "currency": "INR",
+  "neededBy": "2026-12-15",
+  "items": [
+    { "id": 1, "itemName": "Laptop", "quantity": 5, "unit": "NOS", "estimatedUnitPrice": 50000.00, "lineTotal": 250000.00 }
+  ],
+  "createdAt": "2026-11-17T10:30:00"
+}
+```
+
+Validation: title, justification and at least one item are required; quantity > 0; price > 0; `neededBy` cannot be in the past. Errors return **400**.
+
+---
+
+### 3.2 Approve a step — `POST /api/approvals/{stepId}/approve`
+**Roles:** the approver of that level · **Success:** 200 OK
+
+Request:
+```json
+{ "comments": "Approved. Within department budget." }
+```
+
+Response `200 OK`:
+```json
+{
+  "stepId": 11,
+  "requisitionId": 1,
+  "approvalLevel": 1,
+  "stepStatus": "APPROVED",
+  "actedBy": "Priya (Manager)",
+  "actedAt": "2026-11-17T12:05:00",
+  "requisitionStatus": "PENDING_PROCUREMENT",
+  "nextApprovalLevel": 2
+}
+```
+
+Errors: **403** if the user is not the approver of this level · **404** if the step does not exist · **409** if the step is not PENDING (e.g. already decided).
+
+---
+
+### 3.3 Create a purchase order — `POST /api/purchase-orders`
+**Roles:** Proc · **Success:** 201 Created
+
+Request:
+```json
+{
+  "requisitionId": 1,
+  "supplierId": 3,
+  "expectedDeliveryDate": "2026-12-10",
+  "paymentTerms": "NET_30",
+  "deliveryAddress": "IT Department, Bhubaneswar Office",
+  "items": [
+    { "requisitionItemId": 1, "quantity": 5, "unitPrice": 48500.00, "taxPercent": 18.00 }
+  ]
+}
+```
+
+Response `201 Created`:
+```json
+{
+  "id": 1,
+  "poNumber": "PO-2026-00001",
+  "requisitionId": 1,
+  "supplier": { "id": 3, "legalName": "TechSource Pvt Ltd" },
+  "status": "CREATED",
+  "orderDate": "2026-11-18",
+  "expectedDeliveryDate": "2026-12-10",
+  "subTotal": 242500.00,
+  "taxAmount": 43650.00,
+  "grandTotal": 286150.00,
+  "currency": "INR"
+}
+```
+
+Errors: **409** if the requisition is not APPROVED · **400** if the supplier is not ACTIVE · **404** if the requisition or supplier does not exist.
+
+---
+
+### 3.4 Spend report — `GET /api/reports/spend?groupBy=department&from=2026-04-01&to=2027-03-31`
+**Roles:** Mgr, Proc, Fin, Admin · **Success:** 200 OK
+
+Response:
+```json
+{
+  "groupBy": "department",
+  "from": "2026-04-01",
+  "to": "2027-03-31",
+  "currency": "INR",
+  "totalSpend": 1286150.00,
+  "rows": [
+    { "key": "IT", "poCount": 4, "totalSpend": 986150.00, "budgetAllocated": 5000000.00, "budgetUsedPercent": 19.72 },
+    { "key": "HR", "poCount": 2, "totalSpend": 300000.00, "budgetAllocated": 1000000.00, "budgetUsedPercent": 30.00 }
+  ]
+}
+```
+
+`groupBy` accepts `department`, `category` or `supplier`. An invalid value or a `from` date after `to` returns **400**.
