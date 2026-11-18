@@ -159,6 +159,17 @@ Some fields have validation constraints, but additional business-level validatio
 - Reduces invalid data.
 - Improves database consistency.
 - Supports better application performance.
+### 3.6 Purchase Request Module
+**Proposed improvement:**
+
+ A new purchase_requests table to represent the Purchase Request Module requirement.
+
+The table includes a unique auto-generated request ID, employee and department information, requested item details, estimated price, justification, status, and timestamps.
+
+**Benefit:**
+- Provides documentation for the Purchase Request Module.
+- Clearly identifies the information required when an employee submits a purchase request.
+- Supports tracking the status and modification history of requests.
 
 ## 4. Summary of Proposed Improvements
 
@@ -172,7 +183,7 @@ Some fields have validation constraints, but additional business-level validatio
 
 ## 5. Conclusion
 
-The existing 18-table database schema provides a strong foundation for the Enterprise Procurement System. It covers user management, supplier management, purchase requisitions, approval workflows, purchase orders, audit logs, and notifications.
+The existing 19-table database schema provides a strong foundation for the Enterprise Procurement System. It covers user management, supplier management, purchase requisitions, approval workflows, purchase orders, audit logs, and notifications.
 
 The proposed improvements can extend the database to support supplier document verification, goods receipt tracking, requisition attachments, and financial operations.
 

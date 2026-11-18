@@ -395,3 +395,27 @@ This document describes the database tables, columns, data types, keys, and purp
 
 **Foreign key relationship:**
 - user_id → users(id)
+# F. Purchase request module
+## 19. purchase_requests
+
+**Purpose:** Stores purchase requests submitted by employees, including requester details, department, requested item, estimated price, justification, and request status.
+
+| Column | Type | Key | Description |
+|---|---|---|---|
+| request_id | BIGINT | PK, AUTO_INCREMENT | Unique auto-generated purchase request identifier |
+| requester_name | VARCHAR(120) | NOT NULL | Name of the employee requesting the purchase |
+| department | VARCHAR(100) | NOT NULL | Department submitting the request |
+| item_name | VARCHAR(150) | NOT NULL | Name of the item required |
+| category | VARCHAR(100) | NOT NULL | Procurement category of the requested item |
+| quantity | DECIMAL(12,2) | NOT NULL | Required quantity |
+| estimated_price | DECIMAL(15,2) | NOT NULL | Estimated price per item |
+| justification | TEXT | — | Reason for requesting the purchase |
+| status | VARCHAR(30) | NOT NULL | Current purchase request status |
+| created_at | TIMESTAMP | NOT NULL | Date and time when the request was created |
+| updated_at | TIMESTAMP | NOT NULL | Date and time when the request was last updated |
+
+**Constraints:**
+- request_id is the primary key and is auto-generated.
+- quantity must be greater than zero.
+- estimated_price must be zero or greater.
+- status should use the project's approved request status values.
