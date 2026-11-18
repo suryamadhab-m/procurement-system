@@ -13,7 +13,6 @@
 | Vedant | Role 4 – API design | 5 |
 | Amar | Role 5 – Security & integration design | 6 |
 
-> **Status of this document:** sections marked **⏳ TODO** are filled in when that member's pull request is merged.
 
 ---
 
@@ -55,18 +54,18 @@ The system is a layered Spring Boot application:
 | API | Spring Web MVC, Swagger | REST controllers, input validation, uniform error handling |
 | Service | Spring Boot services | Business logic for all five modules |
 | Data Access | Spring Data JPA, Hibernate | Repositories and transactions |
-| Database | MySQL 8.4 | `procurement_db`, 18 tables |
+| Database | MySQL 8.4 | `procurement_db`, 19 tables |
 
 **Request flow:** Browser → JWT check → Controller → Service → Repository → MySQL → JSON response.
 
 ---
 
 ## 3. Database design
-*Owner: Shahiti · Files: [er-diagram.png](er-diagram.png), [data-dictionary.md](data-dictionary.md)*
+*Owner: Shahiti · Files: [er-diagram.png](er-diagram.png), [data-dictionary.md](data-dictionary.md), [schema-review.md](schema-review.md)*
 
-> ⏳ **TODO (Shahiti's PR):** add the ER diagram image and a short summary of the data dictionary.
+![ER diagram](er-diagram.png)
 
-The schema (`src/main/resources/schema.sql`) has **18 tables in 5 groups**:
+The schema (`src/main/resources/schema.sql`) has **19 tables in 6 groups**:
 
 | Group | Tables |
 |---|---|
@@ -75,17 +74,18 @@ The schema (`src/main/resources/schema.sql`) has **18 tables in 5 groups**:
 | Workflow (Module 2) | approval_rules, budgets, purchase_requisitions, requisition_items, approval_steps |
 | Purchase orders (Module 3) | purchase_orders, po_items, po_status_history, supplier_performance |
 | Audit & alerts (Module 5) | audit_logs, notifications |
+| Purchase Request module | purchase_requests |
 
-Key relationships: departments 1→N users · users 1→N purchase_requisitions · purchase_requisitions 1→N requisition_items, approval_steps, purchase_orders · purchase_orders 1→N po_items, po_status_history · suppliers N↔M categories.
+Key relationships: departments 1→N users · users 1→N purchase_requisitions · purchase_requisitions 1→N requisition_items, approval_steps, purchase_orders · purchase_orders 1→N po_items, po_status_history · suppliers N↔M categories · users N↔M roles.
 
-<!-- Shahiti: paste the ER diagram here, e.g. ![ER diagram](er-diagram.png) -->
+The **data dictionary** documents every table: its purpose, each column with type, key and description, and its foreign keys, followed by a relationships summary.
+
+The **schema review** confirms the design covers users, suppliers, workflow, purchase orders and audit, and proposes future additions: supplier documents, goods receipts, requisition attachments, supplier invoices and payments, and extra validations and indexes.
 
 ---
 
 ## 4. Workflow design
 *Owner: Tejas · Full document: [workflow-design.md](workflow-design.md)*
-
-> ⏳ **TODO (after Tejas's PR is merged):** check the summary below matches the final version.
 
 **Requisition lifecycle:** DRAFT → SUBMITTED → PENDING_MANAGER → PENDING_PROCUREMENT → (PENDING_FINANCE if ≥ Rs 1,00,000) → APPROVED → CONVERTED_TO_PO. At any approval level the request can be REJECTED (final) or RETURNED (back to DRAFT for edits). The requester can CANCEL before approval.
 
@@ -114,8 +114,6 @@ If the department's remaining budget is lower than the request amount, Finance a
 ## 5. API design
 *Owner: Vedant · Full documents: [api-spec.md](api-spec.md), [openapi.yaml](openapi.yaml)*
 
-> ⏳ **TODO (after Vedant's PR is merged):** check the summary below matches the final version.
-
 - All APIs are under `/api`, use JSON, and need a JWT token except login.
 - Status codes: 200, 201, 400, 401, 403, 404, 409. Every error has the same JSON format.
 - Endpoint groups: Authentication · Suppliers & categories · Requisitions · Approvals · Purchase orders · Reports · Administration.
@@ -126,7 +124,18 @@ If the department's remaining budget is lower than the request amount, Finance a
 ## 6. Security & integration design
 *Owner: Amar · Files: [role-permission-matrix.md](role-permission-matrix.md), [security-integration-plan.md](security-integration-plan.md)*
 
-> ⏳ **TODO (Amar's PR):** add the role–permission matrix and a short summary of the login (RBAC + JWT), audit logging and integration plan.
+**Roles:** Employee, Manager, Procurement Officer, Finance, Admin. The role–permission matrix defines which role may perform each action (requisitions, approvals, suppliers, purchase orders, reports, administration), with extra conditions such as *own requests only*, *own department only* and *no self-approval*.
+
+| Area | Design |
+|---|---|
+| Login | Email + password checked against a **BCrypt** hash; the server issues a **JWT** (user id, roles, valid 1 hour) |
+| Access control | Two layers: role check with `@PreAuthorize` at the endpoint, and ownership checks in the service. **401** = not logged in, **403** = not allowed |
+| Audit logging | Every create / update / approval / status change / login is written to `audit_logs` (who, when, old and new value, IP) |
+| ERP integration | Approved POs pushed to the ERP over REST with an API key; retries on failure; payment status callback |
+| Email | Notifications for pending approvals, decisions, escalations, PO updates and budget alerts (also stored in `notifications`) |
+| Secrets | `DB_PASSWORD`, `JWT_SECRET`, `ERP_API_KEY` from environment variables, never in GitHub |
+
+Implemented in Milestone 4 (Weeks 7–8).
 
 ---
 
@@ -146,8 +155,8 @@ If the department's remaining budget is lower than the request amount, Finance a
 
 **Verified:**
 - The application starts and connects to MySQL.
-- `schema.sql` creates all **18 tables**; `data.sql` loads 5 roles, 5 departments, 5 categories, 3 approval rules and 5 department budgets.
-- `GET /api/system/status` returns `"schemaReady": true` and `"tablesPresent": "18/18"`.
+- `schema.sql` creates all **19 tables**; `data.sql` loads 5 roles, 5 departments, 5 categories, 3 approval rules and 5 department budgets.
+- `GET /api/system/status` returns `"schemaReady": true` and `"tablesPresent": "19/19"`.
 - Swagger UI and `GET /actuator/health` (`"status": "UP"`) work.
 - The project has been set up and run on each team member's laptop. <!-- Surya: update when all screenshots are in -->
 
@@ -158,8 +167,10 @@ If the department's remaining budget is lower than the request amount, Finance a
 | Deliverable | Where | Status |
 |---|---|---|
 | Functional project environment | Repo + section 7 | ✅ |
-| Procurement database schema | `schema.sql`, section 3 | ✅ schema · ⏳ ER diagram |
-| Workflow architecture documentation | This document + `docs/` | ⏳ in progress |
+| Procurement database schema | `schema.sql`, ER diagram, data dictionary, schema review | ✅ |
+| Workflow architecture documentation | This document + `docs/` | ✅ |
 | Architecture diagram | `architecture-diagram.png` | ✅ |
 
-**Next (Milestone 2, Weeks 3–4):** implement the supplier master data module, the workflow engine and multi-level approval, and start Postman API testing.
+Also completed: the **Purchase Request module** (5 REST APIs with validations, tested in Postman — 33/33 checks passed), see [purchase-request-module.md](purchase-request-module.md).
+
+**Next (Milestone 2, Weeks 3–4):** implement the supplier master data module, the workflow engine and multi-level approval, with Postman API testing.
