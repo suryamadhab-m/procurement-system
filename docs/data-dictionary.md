@@ -419,3 +419,66 @@ This document describes the database tables, columns, data types, keys, and purp
 - quantity must be greater than zero.
 - estimated_price must be zero or greater.
 - status should use the project's approved request status values.
+# G. Relationships Summary
+
+The following section describes the relationships between the tables in the Enterprise Procurement System.
+
+**One-to-Many Relationships (1:N)**
+
+| Parent Table | Child Table | Relationship |
+|---|---|---|
+| departments | users | One department can have many users |
+| users | users | One manager can manage many users |
+| departments | budgets | One department can have many budgets |
+| departments | approval_rules | One department can have many approval rules |
+| users | purchase_requisitions | One user can create many purchase requisitions |
+| departments | purchase_requisitions | One department can have many purchase requisitions |
+| categories | purchase_requisitions | One category can be associated with many purchase requisitions |
+| categories | categories | One parent category can have many subcategories |
+| purchase_requisitions | requisition_items | One requisition can contain many items |
+| purchase_requisitions | approval_steps | One requisition can have many approval steps |
+| purchase_requisitions | purchase_orders | One requisition can be associated with multiple purchase orders |
+| suppliers | purchase_orders | One supplier can receive many purchase orders |
+| purchase_orders | po_items | One purchase order can contain many items |
+| purchase_orders | po_status_history | One purchase order can have many status history records |
+| suppliers | supplier_performance | One supplier can have many performance evaluations |
+| users | notifications | One user can receive many notifications |
+| users | audit_logs | One user can generate many audit log records |
+
+**Many-to-Many Relationships (N:M)**
+
+Many-to-many relationships are implemented using intermediate tables.
+
+| First Table | Second Table | Intermediate Table | Relationship |
+|---|---|---|---|
+| users | roles | user_roles | A user can have multiple roles, and a role can be assigned to multiple users |
+| suppliers | categories | supplier_categories | A supplier can belong to multiple categories, and a category can have multiple suppliers |
+
+**Foreign Key Relationships**
+
+| Table | Related Table | Foreign Key | Description |
+|---|---|---|---|
+| suppliers | users | registered_by | User who registered the supplier |
+| suppliers | users | verified_by | User who verified the supplier |
+| approval_rules | roles | approver_role_id | Role responsible for approval |
+| approval_steps | roles | approver_role_id | Role responsible for an approval step |
+| approval_steps | users | assigned_to | User assigned to approve |
+| approval_steps | users | acted_by | User who performed the approval action |
+| approval_steps | users | escalated_to | User receiving an escalated approval |
+| requisition_items | suppliers | preferred_supplier_id | Preferred supplier for a requisition item |
+| po_items | requisition_items | requisition_item_id | Original requisition item associated with a purchase order item |
+| po_status_history | users | changed_by | User who changed the purchase order status |
+| supplier_performance | purchase_orders | po_id | Purchase order associated with the performance evaluation |
+| supplier_performance | users | evaluated_by | User who evaluated supplier performance |
+| purchase_orders | users | created_by | User who created the purchase order |
+| notifications | users | user_id | User receiving the notification |
+
+**Relationship**
+
+1. The `user_roles` table implements the many-to-many relationship between users and roles.
+2. The `supplier_categories` table implements the many-to-many relationship between suppliers and categories.
+3. The `purchase_requisitions` table is connected to `requisition_items` and `approval_steps` through one-to-many relationships.
+4. The `purchase_orders` table is connected to `po_items` and `po_status_history` through one-to-many relationships.
+5. The `supplier_performance` table has a unique foreign key to `purchase_orders`, allowing at most one performance evaluation per purchase order.
+6. The `audit_logs.entity_id` and `notifications.reference_id` fields are not direct foreign keys because they can refer to different types of records.
+7. The `purchase_requests` table is a separately proposed requirement and its relationship with the existing requisition tables needs confirmation before database implementation.
