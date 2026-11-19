@@ -4,7 +4,7 @@
 
 This document reviews the existing database schema of the Enterprise Procurement System.
 
-The current DataBase contains 18 tables divided into five major categories:
+The current DataBase contains 19 tables divided into five major categories:
 
 1. Users and Organisation
 2. Procurement Master Data
