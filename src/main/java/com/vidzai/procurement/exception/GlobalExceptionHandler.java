@@ -3,6 +3,7 @@ package com.vidzai.procurement.exception;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -59,6 +60,31 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> typeMismatch(MethodArgumentTypeMismatchException ex) {
         return build(HttpStatus.BAD_REQUEST,
                 "Invalid value '" + ex.getValue() + "' for '" + ex.getName() + "'. It must be a number.", null);
+    }
+
+    /** 403 - user lacks the role, is not the owner, or tries to approve their own requisition. */
+    @ExceptionHandler(ForbiddenActionException.class)
+    public ResponseEntity<Map<String, Object>> forbidden(ForbiddenActionException ex) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), null);
+    }
+
+    /** 409 - unique value already used (GST number, email, employee code, category code). */
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<Map<String, Object>> duplicate(DuplicateResourceException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+    /** 400 - business rule on the input failed (e.g. comments required, no items). */
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<Map<String, Object>> badRequest(BadRequestException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+    }
+
+    /** 400 - a required header is missing, e.g. X-User-Id (who is doing the action). */
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<Map<String, Object>> missingHeader(MissingRequestHeaderException ex) {
+        return build(HttpStatus.BAD_REQUEST,
+                ex.getHeaderName() + " header is required (the ID of the user doing this action).", null);
     }
 
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String message, Object details) {
