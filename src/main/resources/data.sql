@@ -51,3 +51,78 @@ INSERT IGNORE INTO budgets (department_id, fiscal_year, allocated_amount)
 SELECT id, '2026-27', 3000000 FROM departments WHERE code = 'OPS';
 INSERT IGNORE INTO budgets (department_id, fiscal_year, allocated_amount)
 SELECT id, '2026-27', 800000 FROM departments WHERE code = 'ADM';
+
+
+-- =====================================================================
+--  Milestone 2 sample data (FAKE demo users and suppliers for testing).
+--  password_hash 'NOT_SET' is a placeholder: real login comes in Milestone 4.
+--  On a fresh database the user IDs are 1-7 (see the guide, Appendix A).
+-- =====================================================================
+
+-- Managers and approvers first (employees point to their manager)
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id)
+SELECT 'MGR-001', 'Anita Rao', 'anita.rao@demo.local', 'NOT_SET', '9000000101', id FROM departments WHERE code = 'IT';
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id)
+SELECT 'MGR-002', 'Karan Mehta', 'karan.mehta@demo.local', 'NOT_SET', '9000000102', id FROM departments WHERE code = 'HR';
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id)
+SELECT 'PRO-001', 'Vikram Das', 'vikram.das@demo.local', 'NOT_SET', '9000000103', id FROM departments WHERE code = 'OPS';
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id)
+SELECT 'FIN-001', 'Neha Gupta', 'neha.gupta@demo.local', 'NOT_SET', '9000000104', id FROM departments WHERE code = 'FIN';
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id)
+SELECT 'ADM-001', 'System Admin', 'admin@demo.local', 'NOT_SET', '9000000105', id FROM departments WHERE code = 'ADM';
+
+-- Employees, each linked to their reporting manager (level-1 approver)
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id, manager_id)
+SELECT 'EMP-001', 'Rahul Sharma', 'rahul.sharma@demo.local', 'NOT_SET', '9000000106', d.id, m.id
+FROM departments d, users m WHERE d.code = 'IT' AND m.employee_code = 'MGR-001';
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone, department_id, manager_id)
+SELECT 'EMP-002', 'Priya Nair', 'priya.nair@demo.local', 'NOT_SET', '9000000107', d.id, m.id
+FROM departments d, users m WHERE d.code = 'HR' AND m.employee_code = 'MGR-002';
+
+-- Roles for each user
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'MGR-001' AND r.name = 'MANAGER';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'MGR-002' AND r.name = 'MANAGER';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'PRO-001' AND r.name = 'PROCUREMENT_OFFICER';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'FIN-001' AND r.name = 'FINANCE';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'ADM-001' AND r.name = 'ADMIN';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'EMP-001' AND r.name = 'EMPLOYEE';
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code = 'EMP-002' AND r.name = 'EMPLOYEE';
+
+-- Sample suppliers (fictional companies). 3 ACTIVE, 1 waiting for verification.
+INSERT IGNORE INTO suppliers (supplier_code, legal_name, contact_person, email, phone, gst_number, pan_number,
+                              address_line, city, state, payment_terms, status, rating, registered_by, verified_by, verified_at)
+SELECT 'SUP-0001', 'Apex IT Solutions Pvt Ltd', 'Sanjay Mohanty', 'sales@apexit.demo.local', '9000000201',
+       '21AABCA1234F1Z5', 'AABCA1234F', 'Plot 12, Patia', 'Bhubaneswar', 'Odisha', 'NET_30', 'ACTIVE', 4.50,
+       u.id, u.id, CURRENT_TIMESTAMP FROM users u WHERE u.employee_code = 'PRO-001';
+INSERT IGNORE INTO suppliers (supplier_code, legal_name, contact_person, email, phone, gst_number, pan_number,
+                              address_line, city, state, payment_terms, status, rating, registered_by, verified_by, verified_at)
+SELECT 'SUP-0002', 'Kalinga Office Mart', 'Rekha Swain', 'orders@kalingaoffice.demo.local', '9000000202',
+       '21AAFCK5678K1Z2', 'AAFCK5678K', 'Link Road', 'Cuttack', 'Odisha', 'NET_15', 'ACTIVE', 4.20,
+       u.id, u.id, CURRENT_TIMESTAMP FROM users u WHERE u.employee_code = 'PRO-001';
+INSERT IGNORE INTO suppliers (supplier_code, legal_name, contact_person, email, phone, gst_number, pan_number,
+                              address_line, city, state, payment_terms, status, rating, registered_by, verified_by, verified_at)
+SELECT 'SUP-0003', 'Eastern Facility Services LLP', 'Amit Behera', 'contact@easternfs.demo.local', '9000000203',
+       '21AAKFE9012M1Z8', 'AAKFE9012M', 'Saheed Nagar', 'Bhubaneswar', 'Odisha', 'NET_45', 'ACTIVE', 3.90,
+       u.id, u.id, CURRENT_TIMESTAMP FROM users u WHERE u.employee_code = 'PRO-001';
+INSERT IGNORE INTO suppliers (supplier_code, legal_name, contact_person, email, phone, gst_number, pan_number,
+                              address_line, city, state, payment_terms, status, registered_by)
+SELECT 'SUP-0004', 'NovaTech Systems', 'Deepak Rao', 'hello@novatech.demo.local', '9000000204',
+       '29AAGCN3456P1Z4', 'AAGCN3456P', 'Whitefield', 'Bengaluru', 'Karnataka', 'NET_30', 'PENDING_VERIFICATION',
+       u.id FROM users u WHERE u.employee_code = 'PRO-001';
+
+-- Which categories each supplier serves
+INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
+SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0001' AND c.code IN ('IT_HW', 'IT_SW');
+INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
+SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0002' AND c.code IN ('OFFICE', 'FURN');
+INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
+SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0003' AND c.code = 'SERVICES';
+INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
+SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0004' AND c.code = 'IT_HW';
