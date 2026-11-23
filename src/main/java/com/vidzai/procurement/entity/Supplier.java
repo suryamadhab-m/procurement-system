@@ -4,7 +4,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
+import java.util.HashSet;
+import java.util.Set;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -56,6 +57,22 @@ public class Supplier {
 
     @Column(precision = 3, scale = 2)
     private BigDecimal rating;
+    @Column(name = "registered_by")
+    private Long registeredBy;
+
+    @Column(name = "verified_by")
+    private Long verifiedBy;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+    @ManyToMany
+    @JoinTable(
+            name = "supplier_categories",
+            joinColumns = @JoinColumn(name = "supplier_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id")
+    )
+    private Set<Category> categories = new HashSet<>();
+
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
