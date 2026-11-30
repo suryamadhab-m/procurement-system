@@ -1,4 +1,3 @@
-
 package com.vidzai.procurement.controller;
 
 import com.vidzai.procurement.dto.ApiResponse;
@@ -6,7 +5,6 @@ import com.vidzai.procurement.dto.SupplierRequest;
 import com.vidzai.procurement.dto.SupplierResponse;
 import com.vidzai.procurement.dto.SupplierStatusRequest;
 import com.vidzai.procurement.service.SupplierService;
-import com.vidzai.procurement.entity.SupplierStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,7 +28,7 @@ public class SupplierController {
     }
 
     @PostMapping
-    @Operation(summary = "Register a new supplier")
+    @Operation(summary = "Register a new supplier (PROCUREMENT_OFFICER or ADMIN, status PENDING_VERIFICATION)")
     public ResponseEntity<ApiResponse<SupplierResponse>> create(
             @RequestHeader("X-User-Id") Long userId,
             @Valid @RequestBody SupplierRequest request) {
@@ -38,55 +36,47 @@ public class SupplierController {
         SupplierResponse created = service.create(request, userId);
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(
-                        "Supplier created successfully", created));
+                .body(ApiResponse.success("Supplier created successfully", created));
     }
 
     @GetMapping
-    @Operation(summary = "Get all suppliers with optional filters")
+    @Operation(summary = "Get all suppliers, optionally filtered by status and/or category")
     public ResponseEntity<ApiResponse<List<SupplierResponse>>> getAll(
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long categoryId) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "categoryId", required = false) Long categoryId) {
 
         List<SupplierResponse> suppliers = service.getAll(status, categoryId);
 
-        return ResponseEntity.ok(ApiResponse.success(
-                suppliers.size() + " supplier(s) found", suppliers));
+        return ResponseEntity.ok(ApiResponse.success(suppliers.size() + " supplier(s) found", suppliers));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get supplier by ID")
-    public ResponseEntity<ApiResponse<SupplierResponse>> getById(
-            @PathVariable("id") Long id) {
+    public ResponseEntity<ApiResponse<SupplierResponse>> getById(@PathVariable("id") Long id) {
 
-        return ResponseEntity.ok(ApiResponse.success(
-                "Supplier found", service.getById(id)));
+        return ResponseEntity.ok(ApiResponse.success("Supplier found", service.getById(id)));
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update supplier details")
+    @Operation(summary = "Update supplier details (not allowed for BLACKLISTED suppliers)")
     public ResponseEntity<ApiResponse<SupplierResponse>> update(
             @PathVariable("id") Long id,
             @RequestHeader("X-User-Id") Long userId,
             @Valid @RequestBody SupplierRequest request) {
 
-        return ResponseEntity.ok(ApiResponse.success(
-                "Supplier updated successfully",
+        return ResponseEntity.ok(ApiResponse.success("Supplier updated successfully",
                 service.update(id, request, userId)));
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Verify, suspend or blacklist a supplier")
+    @Operation(summary = "Verify (ACTIVE), suspend or blacklist a supplier; remarks required to suspend or blacklist")
     public ResponseEntity<ApiResponse<SupplierResponse>> changeStatus(
             @PathVariable("id") Long id,
             @RequestHeader("X-User-Id") Long userId,
             @Valid @RequestBody SupplierStatusRequest request) {
 
-        SupplierResponse updated =
-                service.changeStatus(id, request, userId);
+        SupplierResponse updated = service.changeStatus(id, request, userId);
 
-        return ResponseEntity.ok(ApiResponse.success(
-                "Supplier status updated to " + updated.getStatus(),
-                updated));
+        return ResponseEntity.ok(ApiResponse.success("Supplier status updated to " + updated.getStatus(), updated));
     }
 }
