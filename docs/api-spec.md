@@ -16,6 +16,7 @@ Roles allowed come from Amar's role–permission matrix (`role-permission-matrix
 | Format | JSON in and out (`Content-Type: application/json`) |
 | Naming | Plural nouns for resources (`/api/suppliers`, `/api/requisitions`); actions as sub-paths (`/submit`, `/approve`) |
 | Authentication | `Authorization: Bearer <JWT>` on every request except login |
+| Acting user (Milestones 2–3) | Until JWT login is built in Milestone 4, write requests send **`X-User-Id: <user id>`** to say who is acting. Missing header → **400**. Sample users: Rahul = 6 (employee), Anita = 1 (IT manager), Vikram = 3 (procurement), Neha = 4 (finance), Admin = 5 |
 | Paging | Lists accept `?page=0&size=20`; the response includes `totalElements` and `totalPages` |
 | Dates | ISO-8601, e.g. `2026-11-17T10:30:00` |
 | Money | Decimal numbers with 2 places, currency INR |
@@ -256,3 +257,100 @@ Response:
 ```
 
 `groupBy` accepts `department`, `category` or `supplier`. An invalid value or a `from` date after `to` returns **400**.
+
+
+---
+
+## 4. Milestone 2 – implementation status
+
+Endpoints from section 2 that are now built and running (Swagger UI: `http://localhost:8080/swagger-ui.html`).
+
+| Area | Endpoint | Status |
+|---|---|---|
+| Approvals | `GET /api/approvals/pending` | ✅ Implemented |
+| Approvals | `POST /api/approvals/{stepId}/approve` | ✅ Implemented |
+| Approvals | `POST /api/approvals/{stepId}/reject` | ✅ Implemented |
+| Approvals | `POST /api/approvals/{stepId}/return` | ✅ Implemented |
+| Approvals | `GET /api/requisitions/{id}/approval-history` | ✅ Implemented |
+| Users | `GET /api/users`, `GET /api/users/{id}` | ✅ Implemented |
+| Users (admin) | `POST /api/admin/users`, `PUT /api/admin/users/{id}/roles` | ✅ Implemented |
+| Audit | `GET /api/audit-logs?entityType=&entityId=` | ✅ Implemented |
+| Notifications | `GET /api/notifications`, `PATCH /api/notifications/{id}/read` | ✅ Implemented |
+| Suppliers / categories | section 2.2 | 🔄 In review (Shahiti) |
+| Requisitions | section 2.3 | 🔄 In progress (Tejas) |
+| Authentication | section 2.1 (JWT login) | Planned – Milestone 4 |
+
+### 4.1 Approval queue — actual response
+
+`GET /api/approvals/pending` with header `X-User-Id: 1` (Anita, IT manager):
+
+```json
+{
+  "success": true,
+  "message": "1 pending approval(s)",
+  "data": [
+    {
+      "stepId": 1,
+      "requisitionId": 1,
+      "prNumber": "PR-2026-00001",
+      "title": "Laptops for new joiners",
+      "requesterName": "Rahul Sharma",
+      "department": "Information Technology",
+      "totalAmount": 250000.00,
+      "priority": "MEDIUM",
+      "approvalLevel": 1,
+      "approverRole": "MANAGER",
+      "dueAt": "2026-12-02T10:30:00",
+      "overdue": false
+    }
+  ],
+  "timestamp": "2026-11-30T10:30:00"
+}
+```
+
+The queue shows only PENDING steps where the user has the step's role, the step is assigned to them
+(or to nobody), and the requisition is not their own.
+
+### 4.2 Approve — actual response
+
+`POST /api/approvals/1/approve` with header `X-User-Id: 1` and body `{ "comments": "Approved for the new team" }`:
+
+```json
+{
+  "success": true,
+  "message": "Level 1 approved. Requisition is now PENDING_PROCUREMENT",
+  "data": {
+    "stepId": 1,
+    "requisitionId": 1,
+    "prNumber": "PR-2026-00001",
+    "approvalLevel": 1,
+    "approverRole": "MANAGER",
+    "status": "APPROVED",
+    "assignedToName": "Anita Rao",
+    "actedByName": "Anita Rao",
+    "actedAt": "2026-11-30T10:31:00",
+    "comments": "Approved for the new team",
+    "dueAt": "2026-12-02T10:30:00",
+    "overdue": false,
+    "requisitionStatus": "PENDING_PROCUREMENT",
+    "currentApprovalLevel": 2
+  },
+  "timestamp": "2026-11-30T10:31:00"
+}
+```
+
+Comments are optional to approve; the body can be left out.
+
+### 4.3 Errors (as implemented)
+
+| Situation | Code | Message |
+|---|---|---|
+| `X-User-Id` header missing | 400 | X-User-Id header is required (the ID of the user doing this action). |
+| Reject / return without comments | 400 | Comments are required to reject a requisition. |
+| Approving your own requisition | 403 | You cannot approve your own requisition. |
+| Wrong role for this level | 403 | Level 2 needs the PROCUREMENT_OFFICER role. |
+| Another manager than the assigned one | 403 | This step is assigned to Anita Rao. |
+| Unknown step / requisition / user | 404 | Approval step with ID 99 does not exist |
+| Step already decided | 409 | Approval step 1 is APPROVED. Only PENDING steps can be approved, rejected or returned. |
+
+Tested by `ApprovalControllerTest` (5 HTTP-level tests) and `ApprovalEngineServiceTest` (8 rule tests).
