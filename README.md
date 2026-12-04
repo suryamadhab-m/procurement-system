@@ -3,9 +3,10 @@
 Infosys Springboard Internship – Vidzai Digital
 Java 17 · Spring Boot 3.5 · Hibernate / Spring Data JPA · MySQL 8 · Swagger/OpenAPI
 
-**Status:** Milestone 1. Environment setup ✓ · Database schema ✓ · **Purchase Request module (CRUD + status) ✓**
+**Status:** Milestone 1 ✓ (foundation, schema, Purchase Request module) · **Milestone 2 ✓ (suppliers, requisitions, 3-level approval workflow, users/audit/notifications)**
 
-➡ Purchase Request APIs, validations and Postman tests: see [`docs/purchase-request-module.md`](docs/purchase-request-module.md)
+➡ Milestone 2 summary: [`docs/milestone2/milestone2-summary.md`](docs/milestone2/milestone2-summary.md)
+➡ Purchase Request APIs (Milestone 1 task): [`docs/purchase-request-module.md`](docs/purchase-request-module.md)
 
 ---
 
@@ -49,7 +50,7 @@ Then open:
 | URL | What you should see |
 |---|---|
 | http://localhost:8080/api/system/status | `"schemaReady": true`, `"tablesPresent": "19/19"` |
-| http://localhost:8080/swagger-ui.html | Swagger UI with the System and Master Data APIs |
+| http://localhost:8080/swagger-ui.html | Swagger UI with every API, including the Milestone 2 modules |
 | http://localhost:8080/api/master/departments | 5 departments read through Hibernate |
 | http://localhost:8080/actuator/health | `"status": "UP"` |
 
@@ -66,7 +67,7 @@ In IntelliJ you can instead set *Active profiles* = `h2` in the run configuratio
 ```
 mvn test
 ```
-The tests check that all 19 tables are created and that the seed data loads through JPA.
+35 JUnit tests (H2 in-memory, MockMvc) check the schema, the approval engine, the approval and requisition APIs, users, audit and notifications.
 
 ## 5. Push to GitHub
 
@@ -120,3 +121,27 @@ src/main/resources
 | Purchase Request module (built) | purchase_requests |
 
 Seeded approval chain: **Manager (all) → Procurement review (all) → Finance (≥ ₹1,00,000)**. You can change it in `approval_rules` without touching code.
+
+---
+
+## Milestone 2: Procurement workflow
+
+| Module | Owner | Base path | Guide |
+|---|---|---|---|
+| Supplier management | Shahiti | `/api/suppliers`, `/api/categories` | [supplier-management.md](docs/milestone2/supplier-management.md) |
+| Requisition workflow | Tejas | `/api/requisitions` | [requisition-workflow.md](docs/milestone2/requisition-workflow.md) |
+| Approval engine and APIs | Surya | `/api/approvals`, `/api/requisitions/{id}/approval-history` | [approval-engine.md](docs/milestone2/approval-engine.md), [approval-api.md](docs/milestone2/approval-api.md) |
+| Users, audit log, notifications | Amar | `/api/users`, `/api/admin/users`, `/api/audit-logs`, `/api/notifications` | [users-audit-notifications.md](docs/milestone2/users-audit-notifications.md) |
+
+**Who is acting:** Milestone 2 APIs read the acting user from the `X-User-Id` request header (JWT login replaces it in Milestone 4). A missing header returns 400.
+
+**Demo users** (fake data from `data.sql`):
+
+| ID | Name | Role |
+|---|---|---|
+| 1 | Anita Rao | Manager (Level 1) |
+| 3 | Vikram Das | Procurement officer (Level 2) |
+| 4 | Neha Gupta | Finance (Level 3) |
+| 6 | Rahul Sharma | Employee |
+
+**End-to-end test:** import [`postman/m2/Milestone-2-End-to-End.postman_collection.json`](postman/m2/Milestone-2-End-to-End.postman_collection.json) into Postman and run the whole collection with the app running. Expected: **122/122 passed** ([run summary](postman/results/m2-e2e-run-summary.png)).
