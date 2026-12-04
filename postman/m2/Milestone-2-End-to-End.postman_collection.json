@@ -1,0 +1,1905 @@
+{
+  "info": {
+    "_postman_id": "89bfb9d1-c829-433d-bfb9-47d3429d4ecc",
+    "name": "Milestone 2 - Procurement Workflow (End-to-End)",
+    "description": "Full Milestone 2 demo: supplier onboarding, requisitions, 3-level approval, return/resubmit, reject, permissions, audit and notifications. Run the whole collection with Run collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Setup checks",
+      "description": "Run once on a running app. User IDs 1-7 assume a fresh database (see guide Appendix A).",
+      "item": [
+        {
+          "name": "Database ready (19/19 tables)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/system/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"19/19 tables\", () => pm.expect(pm.response.json().tablesPresent).to.eql(\"19/19\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sample users loaded",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().data.map(u => u.fullName);",
+                  "pm.test(\"Rahul, Anita, Vikram and Neha exist\", () => [\"Rahul Sharma\",\"Anita Rao\",\"Vikram Das\",\"Neha Gupta\"].forEach(n => pm.expect(names).to.include(n)));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Supplier onboarding (Shahiti)",
+      "description": "",
+      "item": [
+        {
+          "name": "Vikram registers a supplier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"Zenith Electronics Pvt Ltd\",\n  \"contactPerson\": \"Ravi Kumar\",\n  \"email\": \"{{supplierEmail}}\",\n  \"phone\": \"9000000301\",\n  \"gstNumber\": \"{{gst}}\",\n  \"panNumber\": \"{{pan}}\",\n  \"addressLine\": \"Unit 4, Mancheswar\",\n  \"city\": \"Bhubaneswar\",\n  \"state\": \"Odisha\",\n  \"paymentTerms\": \"NET_30\",\n  \"categoryIds\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', D = '0123456789';",
+                  "const r = (s, n) => Array.from({length: n}, () => s[Math.floor(Math.random() * s.length)]).join('');",
+                  "const pan = r(L, 5) + r(D, 4) + r(L, 1);",
+                  "pm.collectionVariables.set('pan', pan);",
+                  "pm.collectionVariables.set('gst', '21' + pan + '1Z' + r(D, 1));",
+                  "pm.collectionVariables.set('supplierEmail', 'sales.' + pan.toLowerCase() + '@zenith.demo.local');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"supplierId\", pm.response.json().data.id);",
+                  "pm.test(\"status is PENDING_VERIFICATION\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_VERIFICATION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul (employee) cannot register suppliers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"Some Vendor\",\n  \"email\": \"x@vendor.demo.local\",\n  \"categoryIds\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vikram verifies the supplier -> ACTIVE",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/suppliers/{{supplierId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is ACTIVE\", () => pm.expect(pm.response.json().data.status).to.eql(\"ACTIVE\"));",
+                  "pm.test(\"verifiedBy recorded\", () => pm.expect(pm.response.json().data.verifiedBy).to.not.be.null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Scenario A - Big purchase (Rs 2,50,000, three levels)",
+      "description": "",
+      "item": [
+        {
+          "name": "Rahul creates 5 laptops x 50,000",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Laptops for new joiners\",\n  \"justification\": \"Five developers join the IT team in December\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Laptop\",\n      \"quantity\": 5,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 50000,\n      \"preferredSupplierId\": {{supplierId}}\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created (201)\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"reqA\", d.id);",
+                  "pm.collectionVariables.set(\"reqAPr\", d.prNumber);",
+                  "pm.test(\"Starts as DRAFT\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Server total is 250000\", () => pm.expect(Number(d.totalAmount)).to.eql(250000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul submits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History: L1 PENDING, L2 WAITING, L3 WAITING",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepA\", pending.stepId);",
+                  "pm.test(\"Steps are PENDING / WAITING / WAITING\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"PENDING\", \"WAITING\", \"WAITING\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita sees it in her queue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/pending"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rahul's requisition is in Anita's queue\", () => pm.expect(pm.response.json().data.map(p => p.prNumber)).to.include(pm.collectionVariables.get(\"reqAPr\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita approves L1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepA}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Approved for the new team\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now PENDING_PROCUREMENT\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L2 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepA\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vikram approves L2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepA}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Supplier verified, price fine\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now PENDING_FINANCE\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_FINANCE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L3 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepA\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Neha approves L3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{neha}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepA}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now APPROVED\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"APPROVED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History: all three APPROVED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Steps are APPROVED / APPROVED / APPROVED\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"APPROVED\", \"APPROVED\", \"APPROVED\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Requisition is APPROVED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqA}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is APPROVED\", () => pm.expect(pm.response.json().data.status).to.eql(\"APPROVED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Scenario B - Small purchase (Rs 40,000, Finance skipped)",
+      "description": "",
+      "item": [
+        {
+          "name": "Rahul creates 2 monitors x 20,000",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Monitors for the design desk\",\n  \"justification\": \"Two extra monitors for UI reviews\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"27-inch monitor\",\n      \"quantity\": 2,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 20000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created (201)\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"reqB\", d.id);",
+                  "pm.collectionVariables.set(\"reqBPr\", d.prNumber);",
+                  "pm.test(\"Starts as DRAFT\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Server total is 40000\", () => pm.expect(Number(d.totalAmount)).to.eql(40000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul submits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqB}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History: L3 SKIPPED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqB}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepB\", pending.stepId);",
+                  "pm.test(\"Steps are PENDING / WAITING / SKIPPED\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"PENDING\", \"WAITING\", \"SKIPPED\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita approves L1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepB}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now PENDING_PROCUREMENT\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L2 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqB}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepB\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vikram approves L2 -> APPROVED (no Finance)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepB}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now APPROVED\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"APPROVED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Scenario C - Return for changes and resubmit (Priya, Rs 60,000)",
+      "description": "",
+      "item": [
+        {
+          "name": "Priya creates 4 chairs x 15,000",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{priya}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Chairs for the HR office\",\n  \"justification\": \"Old chairs are broken\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Office chair\",\n      \"quantity\": 4,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 15000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created (201)\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"reqC\", d.id);",
+                  "pm.collectionVariables.set(\"reqCPr\", d.prNumber);",
+                  "pm.test(\"Starts as DRAFT\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Server total is 60000\", () => pm.expect(Number(d.totalAmount)).to.eql(60000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Priya submits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{priya}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqC}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L1 step (Karan)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqC}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepC\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karan returns without comments -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{karan}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepC}}/return"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karan returns with comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{karan}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepC}}/return",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Please add the chair model and warranty\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now RETURNED\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"RETURNED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Priya edits the returned requisition",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{priya}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqC}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Chairs for the HR office\",\n  \"justification\": \"Old chairs are broken. Model: ErgoMax 200, 3-year warranty\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Office chair ErgoMax 200\",\n      \"quantity\": 4,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 15000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is RETURNED\", () => pm.expect(pm.response.json().data.status).to.eql(\"RETURNED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Priya resubmits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{priya}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqC}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fresh approval steps from L1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqC}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Steps are PENDING / WAITING / SKIPPED\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"PENDING\", \"WAITING\", \"SKIPPED\"]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Scenario D - Reject (Rahul, Rs 1,20,000)",
+      "description": "",
+      "item": [
+        {
+          "name": "Rahul creates a 1,20,000 server",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test server\",\n  \"justification\": \"Needed for load testing\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Rack server\",\n      \"quantity\": 1,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 120000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created (201)\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"reqD\", d.id);",
+                  "pm.collectionVariables.set(\"reqDPr\", d.prNumber);",
+                  "pm.test(\"Starts as DRAFT\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Server total is 120000\", () => pm.expect(Number(d.totalAmount)).to.eql(120000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul submits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqD}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L1 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqD}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepD\", pending.stepId);",
+                  "pm.test(\"Steps are PENDING / WAITING / WAITING\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"PENDING\", \"WAITING\", \"WAITING\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita approves L1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepD}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now PENDING_PROCUREMENT\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L2 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqD}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepD\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vikram rejects without comments -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepD}}/reject"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vikram rejects with comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{vikram}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepD}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Existing servers can be reused\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now REJECTED\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"REJECTED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "History: APPROVED / REJECTED / SKIPPED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqD}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Steps are APPROVED / REJECTED / SKIPPED\", () => pm.expect(pm.response.json().data.map(s => s.status)).to.eql([\"APPROVED\", \"REJECTED\", \"SKIPPED\"]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Permission and state checks",
+      "description": "",
+      "item": [
+        {
+          "name": "Rahul creates a 30,000 request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Keyboards and mice\",\n  \"justification\": \"Replacement peripherals\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Keyboard + mouse set\",\n      \"quantity\": 10,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 3000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created (201)\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"reqE\", d.id);",
+                  "pm.collectionVariables.set(\"reqEPr\", d.prNumber);",
+                  "pm.test(\"Starts as DRAFT\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Server total is 30000\", () => pm.expect(Number(d.totalAmount)).to.eql(30000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul submits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqE}}/submit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is PENDING_MANAGER\", () => pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"));",
+                  "pm.test(\"currentApprovalLevel is 1\", () => pm.expect(pm.response.json().data.currentApprovalLevel).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get L1 step",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/requisitions/{{reqE}}/approval-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const pending = pm.response.json().data.find(s => s.status === \"PENDING\");",
+                  "pm.test(\"A PENDING step exists\", () => pm.expect(pending).to.not.be.undefined);",
+                  "pm.collectionVariables.set(\"stepE\", pending.stepId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul approves his own request -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepE}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Karan (other manager) approves -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{karan}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepE}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita approves -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepE}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Requisition is now PENDING_PROCUREMENT\", () => pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anita approves the same step again -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anita}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/approvals/{{stepE}}/approve"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit after submit -> 409",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/requisitions/{{reqE}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Keyboards and mice\",\n  \"justification\": \"Replacement peripherals\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Keyboard + mouse set\",\n      \"quantity\": 10,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 3000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Queue without X-User-Id -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/approvals/pending"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Audit trail and notifications (Amar)",
+      "description": "",
+      "item": [
+        {
+          "name": "Audit log of Scenario A (Neha, finance)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{neha}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/audit-logs?entityType=REQUISITION&entityId={{reqA}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().data.map(a => a.action);",
+                  "pm.test(\"Has CREATE, SUBMIT, APPROVE_L1..L3 and APPROVED\", () => [\"CREATE\",\"SUBMIT\",\"APPROVE_L1\",\"APPROVE_L2\",\"APPROVE_L3\",\"APPROVED\"].forEach(a => pm.expect(actions).to.include(a)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul cannot read audit logs -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/audit-logs?entityType=REQUISITION&entityId={{reqA}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rahul's notifications include the approval",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const titles = pm.response.json().data.map(n => n.title);",
+                  "pm.test(\"Approved notification for Scenario A\", () => pm.expect(titles).to.include(\"Approved: \" + pm.collectionVariables.get(\"reqAPr\")));",
+                  "pm.test(\"Rejected notification for Scenario D\", () => pm.expect(titles).to.include(\"Rejected: \" + pm.collectionVariables.get(\"reqDPr\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Requisition API checks (Tejas)",
+      "description": "",
+      "item": [
+        {
+          "name": "1. Create a requisition (Rahul)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Laptops for the project team\",\n  \"justification\": \"Required for new project team members.\",\n  \"categoryId\": {{categoryId}},\n  \"priority\": \"HIGH\",\n  \"items\": [\n    {\n      \"itemName\": \"Laptop\",\n      \"specification\": \"16 GB RAM, 512 GB SSD\",\n      \"quantity\": 5,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 50000\n    },\n    {\n      \"itemName\": \"Laptop bag\",\n      \"quantity\": 5,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 2500\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Created with 201\", function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"requisitionId\", data.id);",
+                  "pm.test(\"Starts as DRAFT\", function () { pm.expect(data.status).to.eql(\"DRAFT\"); });",
+                  "pm.test(\"Server calculates total as 262500\", function () { pm.expect(Number(data.totalAmount)).to.eql(262500); });",
+                  "pm.test(\"Contains both requested items\", function () { pm.expect(data.items).to.have.lengthOf(2); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Reject a requisition with no items",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Missing items\",\n  \"justification\": \"Validation scenario\",\n  \"categoryId\": {{categoryId}},\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Empty item list returns 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Error response is standardized\", function () { pm.expect(pm.response.json().success).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Missing requisition returns 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/99999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "99999999"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing requisition returns 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Another requester cannot update Rahul's requisition",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{priya}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Unauthorized edit\",\n  \"justification\": \"Should not be accepted\",\n  \"categoryId\": {{categoryId}},\n  \"items\": [\n    {\n      \"itemName\": \"Laptop\",\n      \"quantity\": 1,\n      \"estimatedUnitPrice\": 50000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Non-owner update returns 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Submit Rahul's requisition for approval",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Submission returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Approval engine activates the manager level\", function () { pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Submitted requisition cannot be edited",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Edit after submission\",\n  \"justification\": \"Should conflict\",\n  \"categoryId\": {{categoryId}},\n  \"items\": [\n    {\n      \"itemName\": \"Laptop\",\n      \"quantity\": 1,\n      \"estimatedUnitPrice\": 50000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Editing after submit returns 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Create a draft for cancellation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Draft to cancel\",\n  \"justification\": \"Cancellation scenario\",\n  \"categoryId\": {{categoryId}},\n  \"items\": [\n    {\n      \"itemName\": \"Keyboard\",\n      \"quantity\": 1,\n      \"estimatedUnitPrice\": 2000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cancellation draft is created\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"cancelRequisitionId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Cancel the draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{cancelRequisitionId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{cancelRequisitionId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Draft cancellation returns 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Status is CANCELLED\", function () { pm.expect(pm.response.json().data.status).to.eql(\"CANCELLED\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. A cancelled requisition cannot be cancelled again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{rahul}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{cancelRequisitionId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{cancelRequisitionId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Repeated cancellation returns 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "anita",
+      "value": "1"
+    },
+    {
+      "key": "karan",
+      "value": "2"
+    },
+    {
+      "key": "vikram",
+      "value": "3"
+    },
+    {
+      "key": "neha",
+      "value": "4"
+    },
+    {
+      "key": "admin",
+      "value": "5"
+    },
+    {
+      "key": "rahul",
+      "value": "6"
+    },
+    {
+      "key": "priya",
+      "value": "7"
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    },
+    {
+      "key": "requisitionId",
+      "value": ""
+    },
+    {
+      "key": "cancelRequisitionId",
+      "value": ""
+    }
+  ]
+}
