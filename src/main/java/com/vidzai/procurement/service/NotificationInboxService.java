@@ -44,4 +44,11 @@ public class NotificationInboxService {
         n.setRead(true);
         return NotificationResponse.from(notificationRepository.save(n));
     }
+
+    /** Returns the count of unread notifications for the user (for the bell badge). */
+    @Transactional(readOnly = true)
+    public long unreadCount(Long userId) {
+        userAccessService.requireUser(userId);
+        return notificationRepository.countByUser_IdAndReadFalse(userId);
+    }
 }

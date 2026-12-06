@@ -6,6 +6,7 @@ import com.vidzai.procurement.repository.AuditLogRepository;
 import com.vidzai.procurement.repository.NotificationRepository;
 import com.vidzai.procurement.repository.UserRepository;
 import com.vidzai.procurement.service.AuditLogService;
+import com.vidzai.procurement.service.NotificationInboxService;
 import com.vidzai.procurement.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ class AuditNotificationServiceTest {
 
     @Autowired AuditLogService auditLogService;
     @Autowired NotificationService notificationService;
+    @Autowired NotificationInboxService notificationInboxService;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired UserRepository userRepository;
@@ -68,5 +70,25 @@ class AuditNotificationServiceTest {
         notificationService.notifyRole("FINANCE", "APPROVAL_REQUIRED", "Level 3", "Please approve", 12L);
 
         assertThat(notificationRepository.findByUser_IdOrderByCreatedAtDesc(neha)).hasSize(1);
+    }
+
+    @Test
+    void unreadCountReturnsCorrectNumber() {
+        Long rahul = id("EMP-001");
+
+        // Create 3 notifications, 2 unread and 1 read
+        notificationService.notifyUser(rahul, "REQUISITION_APPROVED", "Approved 1", "Your requisition was approved", 12L);
+        notificationService.notifyUser(rahul, "REQUISITION_APPROVED", "Approved 2", "Your requisition was approved", 13L);
+        Notification readNotif = new Notification();
+        readNotif.setUser(userRepository.getReferenceById(rahul));
+        readNotif.setType("REQUISITION_APPROVED");
+        readNotif.setTitle("Approved 3");
+        readNotif.setMessage("Your requisition was approved");
+        readNotif.setRead(true);
+        notificationRepository.save(readNotif);
+
+        long unreadCount = notificationInboxService.unreadCount(rahul);
+
+        assertThat(unreadCount).isEqualTo(2);
     }
 }

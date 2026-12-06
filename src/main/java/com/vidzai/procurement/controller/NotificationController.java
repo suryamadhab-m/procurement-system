@@ -8,7 +8,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
@@ -26,6 +28,13 @@ public class NotificationController {
     public ResponseEntity<ApiResponse<List<NotificationResponse>>> mine(@RequestHeader("X-User-Id") Long userId) {
         List<NotificationResponse> list = notificationInboxService.myNotifications(userId);
         return ResponseEntity.ok(ApiResponse.success(list.size() + " notification(s) found", list));
+    }
+
+    @GetMapping("/unread-count")
+    @Operation(summary = "Get unread notification count for the current user (uses X-User-Id)")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> unreadCount(@RequestHeader("X-User-Id") Long userId) {
+        long count = notificationInboxService.unreadCount(userId);
+        return ResponseEntity.ok(ApiResponse.success("Unread count retrieved", Collections.singletonMap("count", count)));
     }
 
     @PatchMapping("/{id}/read")
