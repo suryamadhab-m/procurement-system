@@ -39,4 +39,20 @@ public class BudgetService {
         budgetRepository.findByDepartment_IdAndFiscalYear(departmentId, currentFiscalYear())
                 .ifPresent(budget -> budget.setCommittedAmount(budget.getCommittedAmount().add(amount)));
     }
+
+    /**
+     * Moves money from "committed" to "consumed" when a PO is CLOSED.
+     * releaseCommitted = the requisition's approved total (reserved at approval).
+     * addConsumed      = the PO's grand total (what was actually spent, incl. GST).
+     * Committed never goes below zero.
+     */
+    @Transactional
+    public void consume(Long departmentId, BigDecimal releaseCommitted, BigDecimal addConsumed) {
+        budgetRepository.findByDepartment_IdAndFiscalYear(departmentId, currentFiscalYear())
+                .ifPresent(budget -> {
+                    BigDecimal committed = budget.getCommittedAmount().subtract(releaseCommitted);
+                    budget.setCommittedAmount(committed.signum() < 0 ? BigDecimal.ZERO : committed);
+                    budget.setConsumedAmount(budget.getConsumedAmount().add(addConsumed));
+                });
+    }
 }
