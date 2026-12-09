@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -58,8 +59,12 @@ public class GlobalExceptionHandler {
     /** 400 - path variable has the wrong type (e.g. /api/purchase-requests/abc). */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> typeMismatch(MethodArgumentTypeMismatchException ex) {
+        String expectedType = ex.getRequiredType() == LocalDate.class
+                ? "a date in yyyy-MM-dd format"
+                : "a number";
         return build(HttpStatus.BAD_REQUEST,
-                "Invalid value '" + ex.getValue() + "' for '" + ex.getName() + "'. It must be a number.", null);
+                "Invalid value '" + ex.getValue() + "' for '" + ex.getName() + "'. It must be " + expectedType + ".",
+                null);
     }
 
     /** 403 - user lacks the role, is not the owner, or tries to approve their own requisition. */

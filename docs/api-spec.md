@@ -138,6 +138,11 @@ Errors handled by the current `GlobalExceptionHandler` use this structure:
 | `GET` | `/api/reports/supplier-performance` | Supplier scorecards | Mgr, Proc, Fin, Admin |
 | `GET` | `/api/reports/budget-utilization` | Budget used vs allocated per department | Mgr, Proc, Fin, Admin |
 | `GET` | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report | Mgr, Proc, Fin, Admin |
+|---|---|---|---|
+| GET | `/api/reports/spend?groupBy=&from=&to=` | Spend by department / category / supplier | Mgr, Proc, Fin, Admin |
+| GET | `/api/reports/supplier-performance` | Supplier scorecards | Proc, Fin, Admin |
+| GET | `/api/reports/budget-utilization` | Budget used vs allocated per department | Mgr, Proc, Fin, Admin |
+| GET | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report (inherits the report's roles) | See report above |
 
 ### 2.7 🛠️ Administration
 
@@ -309,8 +314,18 @@ GET /api/reports/spend?groupBy=department&from=2026-04-01&to=2027-03-31
 }
 ```
 
-> [!NOTE]
-> `groupBy` accepts `department`, `category` or `supplier`. An invalid value, or a `from` date after `to`, returns `400`.
+`groupBy` accepts `department`, `category` or `supplier`. An invalid value or a `from` date after `to` returns **400**.
+
+### 3.5 Reporting endpoints — Milestone 3
+
+All reporting endpoints require `X-User-Id`. Managers can see only their own department's spend and budget rows. Supplier performance is restricted to Procurement, Finance and Admin, matching the role-permission matrix.
+
+- `GET /api/reports/spend?groupBy=department&from=2026-04-01&to=2027-03-31` groups non-cancelled purchase orders by their order date. The date bounds are inclusive. Spend rows grouped by category or supplier have `budgetAllocated` and `budgetUsedPercent` set to `null`, because budgets are assigned to departments.
+- `GET /api/reports/supplier-performance` returns average on-time, quality, price and overall scores for suppliers with evaluations.
+- `GET /api/reports/budget-utilization` reports the current Indian fiscal year. `utilizedAmount` is committed plus consumed, and `availableAmount` is allocated minus committed minus consumed.
+- `GET /api/reports/{type}/export?format=pdf|xlsx` supports `spend`, `supplier-performance` and `budget-utilization`. Spend exports also require `groupBy`, `from` and `to`. Exports are returned as downloadable attachments.
+
+The report type endpoints return the standard `ApiResponse` JSON envelope. Invalid grouping, date ranges, report types or export formats return **400**.
 
 ---
 
