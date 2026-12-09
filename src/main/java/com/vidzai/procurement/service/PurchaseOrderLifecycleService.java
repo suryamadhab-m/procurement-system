@@ -1,27 +1,28 @@
-//package com.vidzai.procurement.service;
-//
-//public class PurchaseOrderLifecycleService {
-//}
 
 package com.vidzai.procurement.service;
 
+import com.vidzai.procurement.dto.PoTimelineResponse;
+import com.vidzai.procurement.dto.PurchaseOrderResponse;
+import com.vidzai.procurement.dto.ReceiptLine;
 import com.vidzai.procurement.entity.PoStatus;
+import com.vidzai.procurement.entity.PoStatusHistory;
 import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.entity.RequisitionStatus;
+import com.vidzai.procurement.exception.BadRequestException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
+import com.vidzai.procurement.repository.PoStatusHistoryRepository;
 import com.vidzai.procurement.repository.PurchaseOrderRepository;
 import com.vidzai.procurement.repository.PurchaseRequisitionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
+
 import java.time.LocalDateTime;
-import com.vidzai.procurement.dto.PoTimelineResponse;
-import com.vidzai.procurement.entity.PoStatusHistory;
-import com.vidzai.procurement.repository.PoStatusHistoryRepository;
 import java.util.List;
+
 @Service
 public class PurchaseOrderLifecycleService {
+
     private final PoStatusHistoryRepository poStatusHistoryRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseRequisitionRepository requisitionRepository;
@@ -53,7 +54,7 @@ public class PurchaseOrderLifecycleService {
 
     // 1. Send PO: CREATED -> SENT
     @Transactional
-    public PurchaseOrder sendPo(Long poId, Long userId) {
+    public PurchaseOrderResponse sendPo(Long poId, Long userId) {
 
         userAccessService.requireAnyRole(
                 userId, "PROCUREMENT_OFFICER", "ADMIN");
@@ -72,12 +73,12 @@ public class PurchaseOrderLifecycleService {
                 "Purchase order sent",
                 "Your purchase order " + po.getPoNumber() + " has been sent.");
 
-        return po;
+        return PurchaseOrderResponse.from(po);
     }
 
     // 2. Confirm PO: SENT -> CONFIRMED
     @Transactional
-    public PurchaseOrder confirmPo(Long poId, Long userId) {
+    public PurchaseOrderResponse confirmPo(Long poId, Long userId) {
 
         userAccessService.requireAnyRole(
                 userId, "PROCUREMENT_OFFICER", "ADMIN");
@@ -99,18 +100,19 @@ public class PurchaseOrderLifecycleService {
                 "Supplier confirmed",
                 "Supplier confirmed your purchase order " + po.getPoNumber());
 
-        return po;
+        return PurchaseOrderResponse.from(po);
     }
 
     // 3. Cancel PO: CREATED / SENT / CONFIRMED -> CANCELLED
     @Transactional
-    public PurchaseOrder cancelPo(Long poId, Long userId, String remarks) {
+    public PurchaseOrderResponse cancelPo(
+            Long poId, Long userId, String remarks) {
 
         userAccessService.requireAnyRole(
                 userId, "PROCUREMENT_OFFICER", "ADMIN");
 
         if (remarks == null || remarks.isBlank()) {
-            throw new InvalidRequestStateException(
+            throw new BadRequestException(
                     "Remarks are required to cancel a purchase order");
         }
 
@@ -119,18 +121,23 @@ public class PurchaseOrderLifecycleService {
         if (po.getStatus() != PoStatus.CREATED
                 && po.getStatus() != PoStatus.SENT
                 && po.getStatus() != PoStatus.CONFIRMED) {
+
             throw new InvalidRequestStateException(
                     "Purchase order cannot be cancelled from status " + po.getStatus());
         }
 
         PoStatus oldStatus = po.getStatus();
+
         po.setStatus(PoStatus.CANCELLED);
-        poHistoryService.record(po, oldStatus, PoStatus.CANCELLED, userId, remarks);
+
+        poHistoryService.record(
+                po, oldStatus, PoStatus.CANCELLED, userId, remarks);
+
         // Return the requisition to APPROVED.
         var requisition = po.getRequisition();
         requisition.setStatus(RequisitionStatus.APPROVED);
-        requisitionRepository.save(requisition);
 
+        requisitionRepository.save(requisition);
         purchaseOrderRepository.save(po);
 
         auditLogService.log(
@@ -140,12 +147,12 @@ public class PurchaseOrderLifecycleService {
                 "Purchase order cancelled",
                 "Your purchase order " + po.getPoNumber() + " was cancelled.");
 
-        return po;
+        return PurchaseOrderResponse.from(po);
     }
 
     // 4. Close PO: DELIVERED -> CLOSED
     @Transactional
-    public PurchaseOrder closePo(Long poId, Long userId) {
+    public PurchaseOrderResponse closePo(Long poId, Long userId) {
 
         userAccessService.requireAnyRole(
                 userId, "PROCUREMENT_OFFICER", "ADMIN");
@@ -172,11 +179,12 @@ public class PurchaseOrderLifecycleService {
                 "Purchase order closed",
                 "Your purchase order " + po.getPoNumber() + " is now closed.");
 
-        return po;
+        return PurchaseOrderResponse.from(po);
     }
 
     // Find PO or throw 404.
     private PurchaseOrder getPurchaseOrder(Long poId) {
+
         return purchaseOrderRepository.findById(poId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -185,6 +193,7 @@ public class PurchaseOrderLifecycleService {
 
     // Check expected status.
     private void requireStatus(PurchaseOrder po, PoStatus expected) {
+
         if (po.getStatus() != expected) {
             throw new InvalidRequestStateException(
                     "Expected status " + expected +
@@ -229,10 +238,10 @@ public class PurchaseOrderLifecycleService {
 
     // 5. Record goods received for a purchase order.
     @Transactional
-    public PurchaseOrder receiveGoods(
+    public PurchaseOrderResponse receiveGoods(
             Long poId,
             Long userId,
-            List<com.vidzai.procurement.dto.ReceiptLine> receiptLines) {
+            List<ReceiptLine> receiptLines) {
 
         userAccessService.requireAnyRole(
                 userId, "PROCUREMENT_OFFICER", "ADMIN");
@@ -241,12 +250,13 @@ public class PurchaseOrderLifecycleService {
 
         if (po.getStatus() != PoStatus.CONFIRMED
                 && po.getStatus() != PoStatus.PARTIALLY_DELIVERED) {
+
             throw new InvalidRequestStateException(
                     "Goods can only be received for CONFIRMED or PARTIALLY_DELIVERED orders");
         }
 
         if (receiptLines == null || receiptLines.isEmpty()) {
-            throw new InvalidRequestStateException(
+            throw new BadRequestException(
                     "At least one receipt line is required");
         }
 
@@ -255,7 +265,8 @@ public class PurchaseOrderLifecycleService {
             if (line.getPoItemId() == null
                     || line.getQuantityReceived() == null
                     || line.getQuantityReceived().signum() <= 0) {
-                throw new InvalidRequestStateException(
+
+                throw new BadRequestException(
                         "Item ID and a positive received quantity are required");
             }
 
@@ -269,7 +280,7 @@ public class PurchaseOrderLifecycleService {
                     .add(line.getQuantityReceived());
 
             if (newReceivedQuantity.compareTo(item.getQuantity()) > 0) {
-                throw new InvalidRequestStateException(
+                throw new BadRequestException(
                         "Received quantity cannot exceed ordered quantity for "
                                 + item.getItemName());
             }
@@ -305,16 +316,17 @@ public class PurchaseOrderLifecycleService {
                 "Goods received for purchase order " + po.getPoNumber()
                         + ". Current status: " + po.getStatus());
 
-        return po;
+        return PurchaseOrderResponse.from(po);
     }
+
+    // 6. Get PO timeline.
     @Transactional(readOnly = true)
     public List<PoTimelineResponse> getTimeline(Long poId) {
 
         getPurchaseOrder(poId);
 
         List<PoStatusHistory> history =
-                poStatusHistoryRepository
-                        .findByPurchaseOrder_IdOrderByChangedAtAsc(poId);
+                poStatusHistoryRepository.findByPurchaseOrder_IdOrderByIdAsc(poId);
 
         return history.stream().map(record -> {
 
@@ -335,6 +347,8 @@ public class PurchaseOrderLifecycleService {
 
         }).toList();
     }
+
+    // 7. Send PO reminder.
     @Transactional
     public String sendReminder(Long poId, Long userId) {
 
@@ -359,8 +373,7 @@ public class PurchaseOrderLifecycleService {
                 poId,
                 "PO_REMINDER_SENT",
                 userId,
-                message
-        );
+                message);
 
         return message;
     }

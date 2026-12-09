@@ -1,11 +1,10 @@
+
 package com.vidzai.procurement.controller;
 
 import com.vidzai.procurement.dto.*;
-import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.exception.InvalidStatusException;
 import com.vidzai.procurement.service.PurchaseOrderLifecycleService;
 import com.vidzai.procurement.service.SupplierEvaluationService;
-
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,7 +31,7 @@ public class PurchaseOrderLifecycleController {
 
         String status = request.getStatus().trim().toUpperCase();
 
-        PurchaseOrder po = switch (status) {
+        PurchaseOrderResponse response = switch (status) {
             case "SENT" -> lifecycleService.sendPo(id, userId);
             case "CONFIRMED" -> lifecycleService.confirmPo(id, userId);
             case "CANCELLED" ->
@@ -43,7 +42,7 @@ public class PurchaseOrderLifecycleController {
         };
 
         return ResponseEntity.ok(
-                ApiResponse.success("Purchase order status updated", po));
+                ApiResponse.success("Purchase order status updated", response));
     }
 
     @PostMapping("/{id}/receipts")
@@ -52,11 +51,11 @@ public class PurchaseOrderLifecycleController {
             @RequestHeader("X-User-Id") Long userId,
             @Valid @RequestBody ReceiptRequest request) {
 
-        PurchaseOrder po = lifecycleService.receiveGoods(
+        PurchaseOrderResponse response = lifecycleService.receiveGoods(
                 id, userId, request.getItems());
 
         return ResponseEntity.ok(
-                ApiResponse.success("Goods receipt recorded", po));
+                ApiResponse.success("Goods receipt recorded", response));
     }
 
     @PostMapping("/{id}/evaluation")
@@ -71,6 +70,7 @@ public class PurchaseOrderLifecycleController {
         return ResponseEntity.ok(
                 ApiResponse.success("Supplier evaluated successfully", response));
     }
+
     @GetMapping("/{id}/timeline")
     public ResponseEntity<?> getTimeline(
             @PathVariable Long id,
@@ -82,5 +82,15 @@ public class PurchaseOrderLifecycleController {
                         lifecycleService.getTimeline(id)
                 )
         );
+    }
+    @PostMapping("/{id}/reminder")
+    public ResponseEntity<?> sendReminder(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Id") Long userId) {
+
+        String message = lifecycleService.sendReminder(id, userId);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Reminder sent successfully", message));
     }
 }

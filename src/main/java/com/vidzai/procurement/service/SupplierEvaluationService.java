@@ -5,12 +5,14 @@ import com.vidzai.procurement.dto.EvaluationResponse;
 import com.vidzai.procurement.entity.PoStatus;
 import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.entity.Supplier;
-import com.vidzai.procurement.entity.SupplierEvaluation;
+import com.vidzai.procurement.entity.SupplierPerformance;
+import com.vidzai.procurement.entity.User;
 import com.vidzai.procurement.exception.DuplicateResourceException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
 import com.vidzai.procurement.repository.PurchaseOrderRepository;
-import com.vidzai.procurement.repository.SupplierEvaluationRepository;
+import com.vidzai.procurement.repository.SupplierPerformanceRepository;
+import com.vidzai.procurement.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +24,18 @@ import java.util.List;
 public class SupplierEvaluationService {
 
     private final PurchaseOrderRepository purchaseOrderRepository;
-    private final SupplierEvaluationRepository evaluationRepository;
+    private final SupplierPerformanceRepository performanceRepository;
+    private final UserRepository userRepository;
     private final AuditLogService auditLogService;
 
     public SupplierEvaluationService(
             PurchaseOrderRepository purchaseOrderRepository,
-            SupplierEvaluationRepository evaluationRepository,
+            SupplierPerformanceRepository performanceRepository,
+            UserRepository userRepository,
             AuditLogService auditLogService) {
         this.purchaseOrderRepository = purchaseOrderRepository;
-        this.evaluationRepository = evaluationRepository;
+        this.performanceRepository = performanceRepository;
+        this.userRepository = userRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -48,10 +53,14 @@ public class SupplierEvaluationService {
                     "Supplier can only be evaluated after delivery");
         }
 
-        if (evaluationRepository.existsByPurchaseOrder_Id(poId)) {
+        if (performanceRepository.existsByPurchaseOrder_Id(poId)) {
             throw new DuplicateResourceException(
                     "This purchase order has already been evaluated");
         }
+
+        User evaluatedBy = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User with ID " + userId + " not found"));
 
         BigDecimal total = BigDecimal.valueOf(
                 request.getOnTimeScore()
@@ -63,27 +72,28 @@ public class SupplierEvaluationService {
 
         Supplier supplier = po.getSupplier();
 
-        SupplierEvaluation evaluation = new SupplierEvaluation();
-        evaluation.setPurchaseOrder(po);
-        evaluation.setSupplier(supplier);
-        evaluation.setOnTimeScore(request.getOnTimeScore());
-        evaluation.setQualityScore(request.getQualityScore());
-        evaluation.setPriceScore(request.getPriceScore());
-        evaluation.setOverallScore(overallScore);
-        evaluation.setRemarks(request.getRemarks());
+        SupplierPerformance performance = new SupplierPerformance();
+        performance.setPurchaseOrder(po);
+        performance.setSupplier(supplier);
+        performance.setOnTimeScore(request.getOnTimeScore());
+        performance.setQualityScore(request.getQualityScore());
+        performance.setPriceScore(request.getPriceScore());
+        performance.setOverallScore(overallScore);
+        performance.setRemarks(request.getRemarks());
+        performance.setEvaluatedBy(evaluatedBy);
 
-        SupplierEvaluation saved =
-                evaluationRepository.save(evaluation);
+        SupplierPerformance saved =
+                performanceRepository.save(performance);
 
-        List<SupplierEvaluation> evaluations =
-                evaluationRepository.findBySupplier_Id(supplier.getId());
+        List<SupplierPerformance> performances =
+                performanceRepository.findBySupplier_Id(supplier.getId());
 
-        BigDecimal ratingTotal = evaluations.stream()
-                .map(SupplierEvaluation::getOverallScore)
+        BigDecimal ratingTotal = performances.stream()
+                .map(SupplierPerformance::getOverallScore)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal averageRating = ratingTotal.divide(
-                BigDecimal.valueOf(evaluations.size()),
+                BigDecimal.valueOf(performances.size()),
                 2, RoundingMode.HALF_UP);
 
         supplier.setRating(averageRating);
@@ -99,18 +109,18 @@ public class SupplierEvaluationService {
         return toResponse(saved);
     }
 
-    private EvaluationResponse toResponse(SupplierEvaluation evaluation) {
+    private EvaluationResponse toResponse(
+            SupplierPerformance performance) {
 
         EvaluationResponse response = new EvaluationResponse();
-
-        response.setId(evaluation.getId());
+        response.setId(performance.getId());
         response.setPurchaseOrderId(
-                evaluation.getPurchaseOrder().getId());
-        response.setOnTimeScore(evaluation.getOnTimeScore());
-        response.setQualityScore(evaluation.getQualityScore());
-        response.setPriceScore(evaluation.getPriceScore());
-        response.setOverallScore(evaluation.getOverallScore());
-        response.setRemarks(evaluation.getRemarks());
+                performance.getPurchaseOrder().getId());
+        response.setOnTimeScore(performance.getOnTimeScore());
+        response.setQualityScore(performance.getQualityScore());
+        response.setPriceScore(performance.getPriceScore());
+        response.setOverallScore(performance.getOverallScore());
+        response.setRemarks(performance.getRemarks());
 
         return response;
     }
