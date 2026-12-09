@@ -1,11 +1,17 @@
+
 package com.vidzai.procurement.repository;
+
+import com.vidzai.procurement.entity.Notification;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-import com.vidzai.procurement.entity.Notification;
+@Repository
+public interface NotificationRepository
+        extends JpaRepository<Notification, Long> {
 
-public interface NotificationRepository extends JpaRepository<Notification, Long>{
-    // One user's notifications, newest first.
-    List<Notification> findByUser_IdOrderByCreatedAtDesc(Long userId);
+    List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    long countByUserIdAndReadFalse(Long userId);
 }
