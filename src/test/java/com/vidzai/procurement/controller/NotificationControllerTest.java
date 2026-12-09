@@ -1,6 +1,8 @@
+
 package com.vidzai.procurement.controller;
 
 import com.vidzai.procurement.entity.Notification;
+import com.vidzai.procurement.entity.User;
 import com.vidzai.procurement.repository.NotificationRepository;
 import com.vidzai.procurement.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -30,30 +32,38 @@ class NotificationControllerTest {
     @Autowired
     private UserRepository userRepository;
 
+    private Notification createNotification(
+            User user, String title, String message, boolean isRead) {
+
+        Notification notification = new Notification();
+
+        notification.setUser(user);
+        notification.setType("TEST_NOTIFICATION");
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setReferenceType("REQUISITION");
+        notification.setReferenceId(1L);
+        notification.setRead(isRead);
+        notification.setEmailSent(false);
+
+        return notificationRepository.save(notification);
+    }
+
     @Test
     void getUnreadCountReturnsCount() throws Exception {
-        // Given - user EMP-001 (ID 6) exists from data.sql
-        Long userId = userRepository.findByEmployeeCode("EMP-001").orElseThrow().getId();
 
-        Notification n1 = new Notification();
-        n1.setUser(userRepository.findById(userId).orElseThrow());
-        n1.setMessage("Unread 1");
-        n1.setRead(false);
-        notificationRepository.save(n1);
+        // Given
+        User user = userRepository
+                .findByEmployeeCode("EMP-001")
+                .orElseThrow();
 
-        Notification n2 = new Notification();
-        n2.setUser(userRepository.findById(userId).orElseThrow());
-        n2.setMessage("Unread 2");
-        n2.setRead(false);
-        notificationRepository.save(n2);
+        Long userId = user.getId();
 
-        Notification n3 = new Notification();
-        n3.setUser(userRepository.findById(userId).orElseThrow());
-        n3.setMessage("Read one");
-        n3.setRead(true);
-        notificationRepository.save(n3);
+        createNotification(user, "Unread 1", "Unread message 1", false);
+        createNotification(user, "Unread 2", "Unread message 2", false);
+        createNotification(user, "Read one", "Read message", true);
 
-        // When/Then
+        // When / Then
         mockMvc.perform(get("/api/notifications/unread-count")
                         .header("X-User-Id", userId))
                 .andExpect(status().isOk())
@@ -63,8 +73,15 @@ class NotificationControllerTest {
 
     @Test
     void getUnreadCountReturnsZeroWhenNone() throws Exception {
-        Long userId = userRepository.findByEmployeeCode("EMP-001").orElseThrow().getId();
 
+        // Given
+        User user = userRepository
+                .findByEmployeeCode("EMP-001")
+                .orElseThrow();
+
+        Long userId = user.getId();
+
+        // When / Then
         mockMvc.perform(get("/api/notifications/unread-count")
                         .header("X-User-Id", userId))
                 .andExpect(status().isOk())

@@ -11,7 +11,9 @@ import java.util.List;
 public interface NotificationRepository
         extends JpaRepository<Notification, Long> {
 
-    List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
+    // Retained original method name for AuditNotificationServiceTest
+    List<Notification> findByUser_IdOrderByCreatedAtDesc(Long userId);
 
+    // Used by the unread notification count endpoint
     long countByUserIdAndReadFalse(Long userId);
 }
