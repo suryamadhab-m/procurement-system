@@ -32,7 +32,7 @@ public class NotificationInboxService {
         userAccessService.requireUser(userId);
 
         return notificationRepository
-                .findByUserIdOrderByCreatedAtDesc(userId)
+                .findByUser_IdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(NotificationResponse::from)
                 .toList();
@@ -43,27 +43,30 @@ public class NotificationInboxService {
 
         userAccessService.requireUser(userId);
 
-        Notification n = notificationRepository.findById(notificationId)
+        Notification notification = notificationRepository
+                .findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Notification with ID " + notificationId + " does not exist"));
 
-        if (!n.getUser().getId().equals(userId)) {
+        if (!notification.getUser().getId().equals(userId)) {
             throw new ForbiddenActionException(
                     "This notification belongs to another user");
         }
 
-        n.setRead(true);
+        notification.setRead(true);
 
         return NotificationResponse.from(
-                notificationRepository.save(n));
+                notificationRepository.save(notification));
     }
 
     @Transactional(readOnly = true)
-    public java.util.Map<String, Long> getUnreadCount(Long userId) {
+    public Map<String, Long> getUnreadCount(Long userId) {
+
         userAccessService.requireUser(userId);
 
-        long count = notificationRepository.countByUserIdAndReadFalse(userId);
+        long count = notificationRepository
+                .countByUserIdAndReadFalse(userId);
 
-        return java.util.Map.of("count", count);
+        return Map.of("count", count);
     }
 }
