@@ -1,8 +1,3 @@
-//package com.vidzai.procurement.dto;
-//
-//public class ReceiptRequest {
-//}
-
 package com.vidzai.procurement.dto;
 
 import jakarta.validation.Valid;

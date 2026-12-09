@@ -1,7 +1,3 @@
-//package com.vidzai.procurement.dto;
-//
-//public class ReceiptLine {
-//}
 
 package com.vidzai.procurement.dto;
 

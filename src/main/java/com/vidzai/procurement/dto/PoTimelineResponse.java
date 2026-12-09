@@ -1,8 +1,3 @@
-//package com.vidzai.procurement.dto;
-//
-//public class PoTimelineResponse {
-//
-//}
 package com.vidzai.procurement.dto;
 
 import lombok.Getter;

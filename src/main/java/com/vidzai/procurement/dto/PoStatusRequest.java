@@ -1,8 +1,3 @@
-//package com.vidzai.procurement.dto;
-//
-//public class PoStatusRequest {
-//}
-
 package com.vidzai.procurement.dto;
 
 import jakarta.validation.constraints.NotBlank;

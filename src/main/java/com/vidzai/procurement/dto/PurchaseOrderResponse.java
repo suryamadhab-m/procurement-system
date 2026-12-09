@@ -8,10 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/*
- * Build this inside a @Transactional service method:
- * requisition, supplier, createdBy and items are lazy.
- */
+
 @Getter
 public class PurchaseOrderResponse {
 
