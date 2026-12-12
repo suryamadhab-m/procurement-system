@@ -7,15 +7,13 @@ import com.vidzai.procurement.dto.SpendReportRow;
 import com.vidzai.procurement.dto.SupplierPerformanceReportResponse;
 import com.vidzai.procurement.dto.SupplierPerformanceReportRow;
 import com.vidzai.procurement.entity.Budget;
-import com.vidzai.procurement.entity.PoStatus;
-import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.entity.SupplierPerformance;
 import com.vidzai.procurement.entity.User;
 import com.vidzai.procurement.exception.BadRequestException;
 import com.vidzai.procurement.exception.ForbiddenActionException;
 import com.vidzai.procurement.repository.BudgetRepository;
-import com.vidzai.procurement.repository.PurchaseOrderRepository;
 import com.vidzai.procurement.repository.SupplierPerformanceRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,12 +22,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 
 @Service
 public class ReportService {
@@ -37,20 +35,20 @@ public class ReportService {
     private static final String[] REPORT_VIEWERS = {"MANAGER", "PROCUREMENT_OFFICER", "FINANCE", "ADMIN"};
     private static final String[] SUPPLIER_REPORT_VIEWERS = {"PROCUREMENT_OFFICER", "FINANCE", "ADMIN"};
 
-    private final PurchaseOrderRepository purchaseOrderRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final SupplierPerformanceRepository supplierPerformanceRepository;
     private final BudgetRepository budgetRepository;
     private final BudgetService budgetService;
     private final UserAccessService userAccessService;
     private final ReportExportService reportExportService;
 
-    public ReportService(PurchaseOrderRepository purchaseOrderRepository,
+    public ReportService(JdbcTemplate jdbcTemplate,
                          SupplierPerformanceRepository supplierPerformanceRepository,
                          BudgetRepository budgetRepository,
                          BudgetService budgetService,
                          UserAccessService userAccessService,
                          ReportExportService reportExportService) {
-        this.purchaseOrderRepository = purchaseOrderRepository;
+        this.jdbcTemplate = jdbcTemplate;
         this.supplierPerformanceRepository = supplierPerformanceRepository;
         this.budgetRepository = budgetRepository;
         this.budgetService = budgetService;
@@ -62,7 +60,10 @@ public class ReportService {
     public SpendReportResponse spend(String groupByText, LocalDate from, LocalDate to, Long userId) {
         User user = requireReportViewer(userId);
         String groupBy = parseGroupBy(groupByText);
-        validateDateRange(from, to);
+        LocalDate fiscalYearStart = fiscalYearStart();
+        LocalDate resolvedFrom = from == null ? fiscalYearStart : from;
+        LocalDate resolvedTo = to == null ? fiscalYearStart.plusYears(1).minusDays(1) : to;
+        validateDateRange(resolvedFrom, resolvedTo);
         Long departmentScope = departmentScope(user);
 
         Map<Long, BigDecimal> allocatedByDepartment = new LinkedHashMap<>();
@@ -70,44 +71,35 @@ public class ReportService {
                 .forEach(budget -> allocatedByDepartment.put(
                         budget.getDepartment().getId(), budget.getAllocatedAmount()));
 
-        Map<String, SpendTotals> totalsByKey = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (PurchaseOrder po : purchaseOrderRepository.findForSpendReport(from, to, PoStatus.CANCELLED)) {
-            Long departmentId = po.getRequisition().getDepartment().getId();
-            if (departmentScope != null && !departmentScope.equals(departmentId)) {
-                continue;
-            }
-
-            String key = switch (groupBy) {
-                case "department" -> po.getRequisition().getDepartment().getCode();
-                case "category" -> po.getRequisition().getCategory().getCode();
-                case "supplier" -> po.getSupplier().getSupplierCode();
-                default -> throw new IllegalStateException("Validated groupBy has an unsupported value");
-            };
-            SpendTotals totals = totalsByKey.computeIfAbsent(key, ignored -> new SpendTotals(departmentId));
-            totals.poCount++;
-            totals.totalSpend = totals.totalSpend.add(po.getGrandTotal());
+        String scopeClause = departmentScope == null ? "" : " AND pr.department_id = ?";
+        String sql = spendSql(groupBy, scopeClause);
+        List<Object> parameters = new ArrayList<>(List.of(resolvedFrom, resolvedTo));
+        if (departmentScope != null) {
+            parameters.add(departmentScope);
         }
-
-        List<SpendReportRow> rows = totalsByKey.entrySet().stream()
-                .map(entry -> {
-                    SpendTotals totals = entry.getValue();
-                    BigDecimal allocated = groupBy.equals("department")
-                            ? allocatedByDepartment.getOrDefault(totals.departmentId, BigDecimal.ZERO)
-                            : null;
-                    return new SpendReportRow(
-                            entry.getKey(),
-                            totals.poCount,
-                            money(totals.totalSpend),
-                            allocated,
-                            allocated == null ? null : percentage(totals.totalSpend, allocated));
-                })
-                .sorted(Comparator.comparing(SpendReportRow::totalSpend).reversed())
-                .toList();
+        List<SpendReportRow> rows = jdbcTemplate.query(sql, (resultSet, rowNumber) -> {
+            String key = resultSet.getString("report_key");
+            BigDecimal total = money(resultSet.getBigDecimal("total_spend"));
+            BigDecimal allocated = groupBy.equals("department")
+                    ? allocatedByDepartment.getOrDefault(resultSet.getLong("department_id"), BigDecimal.ZERO)
+                    : null;
+            return new SpendReportRow(
+                    key,
+                    resultSet.getLong("po_count"),
+                    total,
+                    allocated,
+                    allocated == null ? null : percentage(total, allocated));
+        }, parameters.toArray());
+        if (!groupBy.equals("month")) {
+            rows = rows.stream()
+                    .sorted(Comparator.comparing(SpendReportRow::totalSpend).reversed())
+                    .toList();
+        }
         BigDecimal totalSpend = rows.stream()
                 .map(SpendReportRow::totalSpend)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return new SpendReportResponse(groupBy, from, to, "INR", money(totalSpend), rows);
+        return new SpendReportResponse(groupBy, resolvedFrom, resolvedTo, "INR", money(totalSpend), rows);
     }
 
     @Transactional(readOnly = true)
@@ -204,10 +196,53 @@ public class ReportService {
 
     private String parseGroupBy(String groupByText) {
         String groupBy = normalize(groupByText);
-        if (!List.of("department", "category", "supplier").contains(groupBy)) {
-            throw new BadRequestException("groupBy must be department, category, or supplier");
+        if (!List.of("department", "category", "supplier", "month").contains(groupBy)) {
+            throw new BadRequestException("groupBy must be department, category, supplier, or month");
         }
         return groupBy;
+    }
+
+    private String spendSql(String groupBy, String scopeClause) {
+        String select;
+        String joins = " FROM purchase_orders po "
+                + "JOIN purchase_requisitions pr ON pr.id = po.requisition_id ";
+        String groupByColumn;
+        switch (groupBy) {
+            case "department" -> {
+                select = "d.code";
+                joins += "JOIN departments d ON d.id = pr.department_id ";
+                groupByColumn = "d.code";
+            }
+            case "category" -> {
+                select = "c.code";
+                joins += "JOIN categories c ON c.id = pr.category_id ";
+                groupByColumn = "c.code";
+            }
+            case "supplier" -> {
+                select = "s.supplier_code";
+                joins += "JOIN suppliers s ON s.id = po.supplier_id ";
+                groupByColumn = "s.supplier_code";
+            }
+            case "month" -> {
+                select = "CONCAT(YEAR(po.order_date), '-', LPAD(MONTH(po.order_date), 2, '0'))";
+                groupByColumn = select;
+            }
+            default -> throw new IllegalStateException("Validated groupBy has an unsupported value");
+        }
+        return "SELECT " + select + " AS report_key, MIN(pr.department_id) AS department_id, "
+                + "COUNT(po.id) AS po_count, "
+                + "COALESCE(SUM(po.grand_total), 0) AS total_spend"
+                + joins
+                + "WHERE po.status <> 'CANCELLED' AND po.order_date BETWEEN ? AND ?"
+                + scopeClause
+                + " GROUP BY " + groupByColumn
+                + (groupBy.equals("month") ? " ORDER BY report_key" : " ORDER BY total_spend DESC");
+    }
+
+    private LocalDate fiscalYearStart() {
+        LocalDate today = LocalDate.now();
+        int startYear = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1;
+        return LocalDate.of(startYear, 4, 1);
     }
 
     private void validateDateRange(LocalDate from, LocalDate to) {
@@ -305,16 +340,6 @@ public class ReportService {
 
     private String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static final class SpendTotals {
-        private final Long departmentId;
-        private long poCount;
-        private BigDecimal totalSpend = BigDecimal.ZERO;
-
-        private SpendTotals(Long departmentId) {
-            this.departmentId = departmentId;
-        }
     }
 
     private static final class SupplierTotals {
