@@ -35,12 +35,14 @@ public class ReportController {
     }
 
     @GetMapping("/spend")
-    @Operation(summary = "Spend by department, category, or supplier for an inclusive date range")
+    @Operation(summary = "Spend by department, category, supplier, or month for an inclusive date range")
     public ResponseEntity<ApiResponse<SpendReportResponse>> spend(
             @RequestHeader("X-User-Id") Long userId,
             @RequestParam("groupBy") String groupBy,
-            @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(name = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         SpendReportResponse report = reportService.spend(groupBy, from, to, userId);
         return ResponseEntity.ok(ApiResponse.success("Spend report generated", report));
     }
