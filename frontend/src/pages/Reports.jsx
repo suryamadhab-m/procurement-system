@@ -9,12 +9,14 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import PageHeader from "../components/ui/PageHeader";
 import { useCurrentUser } from "../components/layout/userContext";
+import { hasAnyRole } from "../lib/roles";
 
 const TABS = [
   { id: "spend", label: "Spend", icon: ChartNoAxesCombined },
   { id: "budget", label: "Budget", icon: Wallet },
   { id: "suppliers", label: "Suppliers", icon: Factory },
 ];
+const SUPPLIER_REPORT_ROLES = ["PROCUREMENT_OFFICER", "FINANCE", "ADMIN"];
 
 const GROUP_BY_OPTIONS = [
   ["department", "Department"],
@@ -44,6 +46,9 @@ function ReportError({ message, onRetry }) {
 export default function Reports() {
   const me = useCurrentUser();
   const [activeTab, setActiveTab] = useState("spend");
+  const canViewSupplierReport = hasAnyRole(me, SUPPLIER_REPORT_ROLES);
+  const visibleTabs = canViewSupplierReport ? TABS : TABS.filter((tab) => tab.id !== "suppliers");
+  const effectiveTab = activeTab === "suppliers" && !canViewSupplierReport ? "spend" : activeTab;
   const [spendFilters, setSpendFilters] = useState({ groupBy: "department", ...currentFiscalYearRange() });
   const [appliedSpendFilters, setAppliedSpendFilters] = useState(spendFilters);
   const [filterError, setFilterError] = useState("");
@@ -57,9 +62,9 @@ export default function Reports() {
   useEffect(() => {
     if (!me) return undefined;
     let active = true;
-    const request = activeTab === "spend"
+    const request = effectiveTab === "spend"
       ? api.get("/reports/spend", { params: appliedSpendFilters })
-      : activeTab === "budget"
+      : effectiveTab === "budget"
         ? api.get("/reports/budget-utilization")
         : api.get("/reports/supplier-performance");
 
@@ -67,9 +72,9 @@ export default function Reports() {
       .then((res) => {
         if (!active) return;
         const data = unwrap(res);
-        if (activeTab === "spend") setSpendReport(data);
-        if (activeTab === "budget") setBudgetReport(data);
-        if (activeTab === "suppliers") setSupplierReport(data);
+        if (effectiveTab === "spend") setSpendReport(data);
+        if (effectiveTab === "budget") setBudgetReport(data);
+        if (effectiveTab === "suppliers") setSupplierReport(data);
       })
       .catch((err) => {
         if (active) setReportError(errorMessage(err));
@@ -81,7 +86,7 @@ export default function Reports() {
     return () => {
       active = false;
     };
-  }, [activeTab, appliedSpendFilters, me, reloadKey]);
+  }, [effectiveTab, appliedSpendFilters, me, reloadKey]);
 
   const applySpendFilters = (event) => {
     event.preventDefault();
@@ -99,15 +104,15 @@ export default function Reports() {
     setAppliedSpendFilters({ ...spendFilters });
   };
 
-  const exportType = activeTab === "spend"
+  const exportType = effectiveTab === "spend"
     ? "spend"
-    : activeTab === "budget"
+    : effectiveTab === "budget"
       ? "budget-utilization"
       : "supplier-performance";
-  const exportParams = activeTab === "spend" ? appliedSpendFilters : {};
-  const currentReport = activeTab === "spend"
+  const exportParams = effectiveTab === "spend" ? appliedSpendFilters : {};
+  const currentReport = effectiveTab === "spend"
     ? spendReport
-    : activeTab === "budget"
+    : effectiveTab === "budget"
       ? budgetReport
       : supplierReport;
 
@@ -120,15 +125,16 @@ export default function Reports() {
       />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Report categories">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {visibleTabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             id={`report-tab-${id}`}
             type="button"
             role="tab"
-            aria-selected={activeTab === id}
+            aria-selected={effectiveTab === id}
             aria-controls={`report-panel-${id}`}
             onClick={() => {
+              if (effectiveTab === id) return;
               setLoading(true);
               setReportError("");
               setActiveTab(id);
@@ -145,7 +151,7 @@ export default function Reports() {
         ))}
       </div>
 
-      {activeTab === "spend" && (
+      {effectiveTab === "spend" && (
         <Card>
           <form onSubmit={applySpendFilters} className="flex flex-wrap items-end gap-3">
             <label className="flex min-w-40 flex-col gap-1.5 text-xs font-semibold text-muted">
@@ -182,12 +188,12 @@ export default function Reports() {
         </Card>
       )}
 
-      {activeTab === "budget" && (
+      {effectiveTab === "budget" && (
         <p className="m-0 text-sm text-muted">
           Budget data is scoped to the departments available to your role. Downloads include all data available to your role.
         </p>
       )}
-      {activeTab === "suppliers" && (
+      {effectiveTab === "suppliers" && (
         <p className="m-0 text-sm text-muted">
           Supplier evaluations are aggregated across submitted scorecards. Downloads include all data available to your role.
         </p>
@@ -203,10 +209,10 @@ export default function Reports() {
           }}
         />
       ) : (
-        <div id={`report-panel-${activeTab}`} role="tabpanel" aria-labelledby={`report-tab-${activeTab}`}>
-          {activeTab === "spend" && <SpendReportPanel report={spendReport} loading={loading} />}
-          {activeTab === "budget" && <BudgetReportPanel report={budgetReport} loading={loading} />}
-          {activeTab === "suppliers" && <SupplierPerformancePanel report={supplierReport} loading={loading} />}
+        <div id={`report-panel-${effectiveTab}`} role="tabpanel" aria-labelledby={`report-tab-${effectiveTab}`}>
+          {effectiveTab === "spend" && <SpendReportPanel report={spendReport} loading={loading} />}
+          {effectiveTab === "budget" && <BudgetReportPanel report={budgetReport} loading={loading} />}
+          {effectiveTab === "suppliers" && <SupplierPerformancePanel report={supplierReport} loading={loading} />}
         </div>
       )}
     </div>

@@ -26,7 +26,19 @@ export default function ReportExportButtons({ type, params = {}, disabled = fals
       window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 0);
       toast(`${format.toUpperCase()} report downloaded`, "success");
     } catch (err) {
-      toast(errorMessage(err), "error");
+      let message = errorMessage(err);
+      if (err.response?.data instanceof Blob) {
+        const text = await err.response.data.text();
+        if (text) {
+          try {
+            const payload = JSON.parse(text);
+            if (typeof payload.message === "string") message = payload.message;
+          } catch {
+            message = errorMessage(err);
+          }
+        }
+      }
+      toast(message, "error");
     } finally {
       setBusyFormat("");
     }
