@@ -45,13 +45,11 @@ public class DashboardSummaryService {
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Long userId) {
         User user = userAccessService.requireUser(userId);
-        Long departmentScope = departmentScope(user);
         LocalDate today = LocalDate.now();
         int fiscalStartYear = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1;
         LocalDate fiscalYearStart = LocalDate.of(fiscalStartYear, 4, 1);
         LocalDate fiscalYearEnd = fiscalYearStart.plusYears(1).minusDays(1);
         String fiscalYear = budgetService.currentFiscalYear();
-        BudgetTotals budgetTotals = budgetTotals(fiscalYear, departmentScope);
 
         List<PendingApprovalResponse> pending = approvalService.pendingFor(userId);
         LocalDateTime now = LocalDateTime.now();
@@ -61,6 +59,27 @@ public class DashboardSummaryService {
                 .filter(dueAt -> dueAt != null && !dueAt.isBefore(now) && !dueAt.isAfter(dueSoonLimit))
                 .count();
 
+        // Employees see only their own requisitions. They have no access to company-wide
+        // or department-wide PO, spend, or budget data, so those fields return zero/empty
+        // rather than querying data the employee is not permitted to see.
+        if (isEmployeeOnly(user)) {
+            return new DashboardSummaryResponse(
+                    fiscalYear,
+                    requisitionsByStatus(user, userId),
+                    pending.size(),
+                    dueSoon,
+                    emptyPoStatusMap(),
+                    BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                    BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                    BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    null);
+        }
+
+        Long departmentScope = departmentScope(user);
+        BudgetTotals budgetTotals = budgetTotals(fiscalYear, departmentScope);
         return new DashboardSummaryResponse(
                 fiscalYear,
                 requisitionsByStatus(user, userId),
@@ -241,6 +260,24 @@ public class DashboardSummaryService {
                 money(resultSet.getBigDecimal("grand_total")),
                 resultSet.getDate("order_date").toLocalDate(),
                 expectedDeliveryDate == null ? null : expectedDeliveryDate.toLocalDate());
+    }
+
+    /** True when the user holds only the EMPLOYEE role (no management or staff access). */
+    private boolean isEmployeeOnly(User user) {
+        return user.hasRole("EMPLOYEE")
+                && !user.hasRole("MANAGER")
+                && !user.hasRole("PROCUREMENT_OFFICER")
+                && !user.hasRole("FINANCE")
+                && !user.hasRole("ADMIN");
+    }
+
+    /** Zero-count map across all PO statuses, used in the Employee-restricted response. */
+    private Map<String, Long> emptyPoStatusMap() {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (PoStatus status : PoStatus.values()) {
+            counts.put(status.name(), 0L);
+        }
+        return counts;
     }
 
     private Long departmentScope(User user) {

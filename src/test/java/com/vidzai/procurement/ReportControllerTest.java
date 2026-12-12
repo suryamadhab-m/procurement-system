@@ -281,6 +281,41 @@ class ReportControllerTest {
         }
     }
 
+    @Test
+    void employeeDashboardReturnsZeroSpendAndEmptyPurchaseOrderData() throws Exception {
+        // Create a PO from EMP-001 (IT) and a second from EMP-002 (HR) so there is real
+        // company-wide PO, spend and budget data in the database.
+        createPurchaseOrder("EMP-001", "IT_HW", "48500");
+        createPurchaseOrder("EMP-002", "OFFICE", "1000");
+
+        mockMvc.perform(get("/api/dashboard/summary")
+                        .header("X-User-Id", id("EMP-001")))
+                .andExpect(status().isOk())
+                // Requisition counts must still be requester-scoped (EMP-001 owns 1 requisition,
+                // now CONVERTED_TO_PO, so the status entry for that value must be 1).
+                .andExpect(jsonPath("$.data.requisitionsByStatus.CONVERTED_TO_PO").value(1))
+                // No PO data whatsoever — the employee must not see company-wide POs.
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.CREATED").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.SENT").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.CONFIRMED").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.PARTIALLY_DELIVERED").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.DELIVERED").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.CLOSED").value(0))
+                .andExpect(jsonPath("$.data.purchaseOrdersByStatus.CANCELLED").value(0))
+                // Spend and budget fields must be zero.
+                .andExpect(jsonPath("$.data.spendThisYear").value(0))
+                .andExpect(jsonPath("$.data.budgetUsedPercent").value(0))
+                .andExpect(jsonPath("$.data.budgetAvailable").value(0))
+                .andExpect(jsonPath("$.data.myPendingApprovals").value(0))
+                .andExpect(jsonPath("$.data.dueSoon").value(0))
+                // List fields must be empty.
+                .andExpect(jsonPath("$.data.spendByDepartment").isEmpty())
+                .andExpect(jsonPath("$.data.topSuppliers").isEmpty())
+                .andExpect(jsonPath("$.data.recentPurchaseOrders").isEmpty())
+                // Next delivery must be absent (null serialises to JSON null, not missing).
+                .andExpect(jsonPath("$.data.nextDeliveryDue").doesNotExist());
+    }
+
     private PurchaseOrder createPurchaseOrder(String requesterCode, String categoryCode, String unitPrice) {
         RequisitionItemRequest item = new RequisitionItemRequest();
         item.setItemName("Report test item");
