@@ -32,10 +32,13 @@ export default function SupplierPerformancePanel({ report, loading }) {
       .slice(0, 10),
     [rows]
   );
-  const averageScore = rows.length
-    ? rows.reduce((total, row) => total + Number(row.averageOverallScore), 0) / rows.length
-    : 0;
   const evaluationCount = rows.reduce((total, row) => total + Number(row.evaluationCount), 0);
+  const averageScore = evaluationCount
+    ? rows.reduce(
+      (total, row) => total + Number(row.averageOverallScore) * Number(row.evaluationCount),
+      0
+    ) / evaluationCount
+    : 0;
   const columns = useMemo(() => [
     { key: "supplierCode", header: "Code", sortable: true, render: (row) => <span className="font-mono font-semibold text-ink">{row.supplierCode}</span> },
     { key: "supplierName", header: "Supplier", sortable: true, render: (row) => <span className="font-medium text-text">{row.supplierName}</span> },
