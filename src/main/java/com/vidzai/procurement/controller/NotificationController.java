@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
@@ -34,5 +35,12 @@ public class NotificationController {
                                                                       @PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success("Notification marked as read",
                 notificationInboxService.markRead(id, userId)));
+    }
+
+    @GetMapping("/unread-count")
+    @Operation(summary = "Get unread notification count for current user")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> getUnreadCount(@RequestHeader("X-User-Id") Long userId) {
+        java.util.Map<String, Long> response = notificationInboxService.getUnreadCount(userId);
+        return ResponseEntity.ok(ApiResponse.success("Unread count fetched", response));
     }
 }
