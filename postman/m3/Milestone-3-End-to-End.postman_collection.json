@@ -1,0 +1,1974 @@
+{
+  "info": {
+    "name": "Enterprise Procurement System - Milestone 3 End-to-End",
+    "description": "Sequential Milestone 3 API run for purchase requisitions, approval, PO creation and lifecycle, notifications, reports, dashboard, exports and access control. Use a dedicated freshly initialized database. The collection creates persistent test rows and is not a database reset tool.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "procurementId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "financeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "supplierId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "supplierCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requisitionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requisitionItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managerStepId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "procurementStepId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "poId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cancelledPoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "poItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deliveryDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportFrom",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportTo",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const indiaDate = new Intl.DateTimeFormat(\"en-US\", { timeZone: \"Asia/Kolkata\", year: \"numeric\", month: \"numeric\" }).formatToParts(new Date());",
+          "const indiaYear = Number(indiaDate.find((part) => part.type === \"year\").value);",
+          "const indiaMonth = Number(indiaDate.find((part) => part.type === \"month\").value);",
+          "const fiscalStartYear = indiaMonth >= 4 ? indiaYear : indiaYear - 1;",
+          "pm.collectionVariables.set(\"reportFrom\", fiscalStartYear + \"-04-01\");",
+          "pm.collectionVariables.set(\"reportTo\", (fiscalStartYear + 1) + \"-03-31\");",
+          "pm.collectionVariables.set(",
+          "    \"deliveryDate\",",
+          "    new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)",
+          ");"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Fresh database preflight",
+      "item": [
+        {
+          "name": "1.1 Database and schema are ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/system/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "system",
+                "status"
+              ]
+            },
+            "description": "Run this collection against a dedicated, freshly initialized database."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const status = pm.response.json();",
+                  "pm.test(\"Database is connected\", function () {",
+                  "    pm.expect(status.database).to.not.match(/^DOWN:/);",
+                  "});",
+                  "pm.test(\"All expected tables exist\", function () {",
+                  "    pm.expect(status.schemaReady).to.eql(true);",
+                  "    pm.expect(status.tablesPresent).to.eql(\"19/19\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Resolve seeded demo users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Resolve users by stable employee code instead of assuming database IDs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and user list returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
+                  "});",
+                  "const users = pm.response.json().data;",
+                  "const codes = {",
+                  "    employeeId: \"EMP-001\",",
+                  "    managerId: \"MGR-001\",",
+                  "    procurementId: \"PRO-001\",",
+                  "    financeId: \"FIN-001\",",
+                  "    adminId: \"ADM-001\"",
+                  "};",
+                  "Object.entries(codes).forEach(([variable, code]) => {",
+                  "    const user = users.find((entry) => entry.employeeCode === code);",
+                  "    pm.test(\"Seeded user exists: \" + code, function () { pm.expect(user).to.exist; });",
+                  "    if (user) pm.collectionVariables.set(variable, String(user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Resolve the IT hardware category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/master/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "master",
+                "categories"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and category list returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "const category = pm.response.json().find((entry) => entry.code === \"IT_HW\");",
+                  "pm.test(\"IT_HW category is seeded\", function () { pm.expect(category).to.exist; });",
+                  "if (category) pm.collectionVariables.set(\"categoryId\", String(category.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Resolve an active supplier for IT hardware",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/suppliers?status=ACTIVE&categoryId={{categoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "suppliers"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "{{categoryId}}"
+                }
+              ]
+            },
+            "description": "Uses the read-only supplier API and requires no fixed supplier ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and supplier list returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
+                  "});",
+                  "const supplier = pm.response.json().data.find((entry) => entry.status === \"ACTIVE\");",
+                  "pm.test(\"An active category supplier is available\", function () { pm.expect(supplier).to.exist; });",
+                  "if (supplier) {",
+                  "    pm.collectionVariables.set(\"supplierId\", String(supplier.id));",
+                  "    pm.collectionVariables.set(\"supplierCode\", supplier.supplierCode);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Requisition approval workflow",
+      "item": [
+        {
+          "name": "2.1 Employee creates a draft requisition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"M3 end-to-end test requisition\",\n  \"justification\": \"Disposable test requisition for the Milestone 3 API collection.\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"M3 test laptop accessory\",\n      \"specification\": \"Collection-generated test item\",\n      \"quantity\": 1,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 1500,\n      \"preferredSupplierId\": \"{{supplierId}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const requisition = pm.response.json().data;",
+                  "pm.test(\"Requisition starts as a draft with an item\", function () {",
+                  "    pm.expect(requisition.status).to.eql(\"DRAFT\");",
+                  "    pm.expect(requisition.id).to.be.a(\"number\");",
+                  "    pm.expect(requisition.items).to.have.lengthOf(1);",
+                  "});",
+                  "pm.collectionVariables.set(\"requisitionId\", String(requisition.id));",
+                  "pm.collectionVariables.set(\"requisitionItemId\", String(requisition.items[0].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Employee submits requisition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}",
+                "submit"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and requisition enters manager approval\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Manager finds the new approval step",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{managerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "pending"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and pending approvals returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data).to.be.an(\"array\");",
+                  "});",
+                  "const step = pm.response.json().data.find(",
+                  "    (entry) => Number(entry.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\"))",
+                  ");",
+                  "pm.test(\"Manager queue contains this requisition\", function () { pm.expect(step).to.exist; });",
+                  "if (step) pm.collectionVariables.set(\"managerStepId\", String(step.stepId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Manager approves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{managerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/{{managerStepId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "{{managerStepId}}",
+                "approve"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and requisition moves to procurement review\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 Procurement finds the next approval step",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "pending"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const step = pm.response.json().data.find(",
+                  "    (entry) => Number(entry.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\"))",
+                  ");",
+                  "pm.test(\"Procurement queue contains this requisition\", function () { pm.expect(step).to.exist; });",
+                  "if (step) pm.collectionVariables.set(\"procurementStepId\", String(step.stepId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.6 Procurement approves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/{{procurementStepId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "{{procurementStepId}}",
+                "approve"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and requisition is approved\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Purchase order lifecycle",
+      "item": [
+        {
+          "name": "3.1 Employee cannot create purchase orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requisitionId\": \"{{requisitionId}}\",\n  \"supplierId\": \"{{supplierId}}\",\n  \"expectedDeliveryDate\": \"{{deliveryDate}}\",\n  \"items\": [\n    {\n      \"requisitionItemId\": \"{{requisitionItemId}}\",\n      \"quantity\": 1,\n      \"unitPrice\": 1500,\n      \"taxPercent\": 18\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Employee is forbidden from creating a PO\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Procurement creates a PO from the approved requisition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders"
+              ]
+            },
+            "description": "Create a disposable PO and cancel it to cover the cancellation transition. Cancellation returns the requisition to APPROVED so the main PO can then be created.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requisitionId\": \"{{requisitionId}}\",\n  \"supplierId\": \"{{supplierId}}\",\n  \"expectedDeliveryDate\": \"{{deliveryDate}}\",\n  \"items\": [\n    {\n      \"requisitionItemId\": \"{{requisitionItemId}}\",\n      \"quantity\": 1,\n      \"unitPrice\": 1500,\n      \"taxPercent\": 18\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Disposable PO is created\", function () { pm.response.to.have.status(201); });",
+                  "const po = pm.response.json().data;",
+                  "pm.expect(po.status).to.eql(\"CREATED\");",
+                  "pm.collectionVariables.set(\"cancelledPoId\", String(po.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Procurement cancels the disposable PO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{cancelledPoId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{cancelledPoId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\",\n  \"remarks\": \"Disposable cancellation lifecycle test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Disposable PO is cancelled\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"CANCELLED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Procurement creates the active PO from the approved requisition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requisitionId\": \"{{requisitionId}}\",\n  \"supplierId\": \"{{supplierId}}\",\n  \"expectedDeliveryDate\": \"{{deliveryDate}}\",\n  \"paymentTerms\": \"NET_30\",\n  \"deliveryAddress\": \"M3 disposable test delivery\",\n  \"items\": [\n    {\n      \"requisitionItemId\": \"{{requisitionItemId}}\",\n      \"quantity\": 1,\n      \"unitPrice\": 1500,\n      \"taxPercent\": 18\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 and PO is created\", function () { pm.response.to.have.status(201); });",
+                  "const po = pm.response.json().data;",
+                  "pm.test(\"PO is CREATED with a calculated total\", function () {",
+                  "    pm.expect(po.status).to.eql(\"CREATED\");",
+                  "    pm.expect(po.poNumber).to.match(/^PO-\\d{4}-\\d{5}$/);",
+                  "    pm.expect(Number(po.grandTotal)).to.eql(1770);",
+                  "    pm.expect(po.orderDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "    pm.expect(po.items).to.have.lengthOf(1);",
+                  "});",
+                  "pm.collectionVariables.set(\"poId\", String(po.id));",
+                  "pm.collectionVariables.set(\"poItemId\", String(po.items[0].id));",
+                  "pm.collectionVariables.set(\"poOrderDate\", po.orderDate);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Read the created PO as its requester",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Requester can read their own PO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get(\"poId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Procurement sends the PO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PO moves CREATED to SENT\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"SENT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Procurement sends a supplier reminder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/reminder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "reminder"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reminder endpoint returns success for an eligible PO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().data).to.include(\"PO-\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.8 Procurement records supplier confirmation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PO moves SENT to CONFIRMED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"CONFIRMED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.9 Record a partial goods receipt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "receipts"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"poItemId\": \"{{poItemId}}\",\n      \"quantityReceived\": 0.5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Partial receipt moves PO to PARTIALLY_DELIVERED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"PARTIALLY_DELIVERED\");",
+                  "    pm.expect(Number(pm.response.json().data.items[0].receivedQuantity)).to.eql(0.5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.10 Record the remaining goods",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/receipts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "receipts"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"poItemId\": \"{{poItemId}}\",\n      \"quantityReceived\": 0.5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Complete receipt moves PO to DELIVERED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"DELIVERED\");",
+                  "    pm.expect(Number(pm.response.json().data.items[0].receivedQuantity)).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.11 Evaluate supplier after delivery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/evaluation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "evaluation"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"onTimeScore\": 4,\n  \"qualityScore\": 5,\n  \"priceScore\": 4,\n  \"remarks\": \"M3 collection test evaluation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Supplier evaluation is created with the calculated score\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const evaluation = pm.response.json().data;",
+                  "    pm.expect(evaluation.purchaseOrderId).to.eql(Number(pm.collectionVariables.get(\"poId\")));",
+                  "    pm.expect(Number(evaluation.overallScore)).to.eql(4.33);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.12 Close delivered PO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CLOSED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delivered PO closes successfully\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"CLOSED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.13 Verify PO lifecycle timeline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "timeline"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Timeline contains the full lifecycle\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const targets = pm.response.json().data.map((entry) => entry.toStatus);",
+                  "    [\"CREATED\", \"SENT\", \"CONFIRMED\", \"PARTIALLY_DELIVERED\", \"DELIVERED\", \"CLOSED\"]",
+                  "        .forEach((status) => pm.expect(targets).to.include(status));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Notifications",
+      "item": [
+        {
+          "name": "4.1 Requester receives PO notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Requester has notifications for this requisition\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const notifications = pm.response.json().data;",
+                  "    pm.expect(notifications).to.be.an(\"array\");",
+                  "    const created = notifications.find((entry) => entry.type === \"PO_CREATED\"",
+                  "        && Number(entry.referenceId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "    pm.expect(created, \"PO_CREATED notification\").to.exist;",
+                  "    const expectedTypes = [\"PO_CANCELLED\", \"PO_SENT\", \"PO_CONFIRMED\", \"PO_RECEIPT\", \"PO_CLOSED\"];",
+                  "    expectedTypes.forEach((type) => {",
+                  "        const event = notifications.find((entry) => entry.type === type",
+                  "            && Number(entry.referenceId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "        pm.expect(event, type + \" notification\").to.exist;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"notificationId\", String(created.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Read unread notification count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "unread-count"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unread count is returned as a number\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.count).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Mark the PO-created notification as read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{notificationId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Requester can mark their notification as read\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.isRead).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Reports and dashboard",
+      "item": [
+        {
+          "name": "5.1 Spend by department",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/spend?groupBy=department&from={{reportFrom}}&to={{reportTo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "spend"
+              ],
+              "query": [
+                {
+                  "key": "groupBy",
+                  "value": "department"
+                },
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Spend report includes the generated PO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const report = pm.response.json().data;",
+                  "    pm.expect(report.groupBy).to.eql(\"department\");",
+                  "    pm.expect(Number(report.totalSpend)).to.be.at.least(1770);",
+                  "    const it = report.rows.find((row) => row.key === \"IT\");",
+                  "    pm.expect(it).to.exist;",
+                  "    pm.expect(Number(it.totalSpend)).to.be.at.least(1770);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Monthly spend uses yyyy-MM chronological labels",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/spend?groupBy=month&from={{reportFrom}}&to={{reportTo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "spend"
+              ],
+              "query": [
+                {
+                  "key": "groupBy",
+                  "value": "month"
+                },
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Monthly report has valid chronological month keys\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const report = pm.response.json().data;",
+                  "    pm.expect(report.groupBy).to.eql(\"month\");",
+                  "    const keys = report.rows.map((row) => row.key);",
+                  "    keys.forEach((key) => pm.expect(key).to.match(/^\\d{4}-(0[1-9]|1[0-2])$/));",
+                  "    pm.expect(keys).to.eql([...keys].sort());",
+                  "    const orderMonth = pm.collectionVariables.get(\"poOrderDate\").slice(0, 7);",
+                  "    const orderMonthRow = report.rows.find((row) => row.key === orderMonth);",
+                  "    pm.expect(orderMonthRow, \"month containing the new PO\").to.exist;",
+                  "    pm.expect(Number(orderMonthRow.totalSpend)).to.eql(1770);",
+                  "    pm.expect(Number(report.totalSpend)).to.eql(1770);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Manager budget report is department-scoped",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{managerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/budget-utilization",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "budget-utilization"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Manager sees their own department budget only\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json().data.rows;",
+                  "    pm.expect(rows).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(rows.every((row) => row.departmentCode === \"IT\")).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Supplier performance includes its evaluation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/supplier-performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "supplier-performance"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Supplier performance includes this test supplier\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json().data.rows;",
+                  "    const supplier = rows.find((row) => row.supplierCode === pm.collectionVariables.get(\"supplierCode\"));",
+                  "    pm.expect(supplier).to.exist;",
+                  "    pm.expect(Number(supplier.averageOverallScore)).to.be.within(1, 5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Employee cannot view supplier performance report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/supplier-performance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "supplier-performance"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Employee is forbidden from supplier performance report\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 Export spend report as PDF",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/spend/export?format=pdf&groupBy=department&from={{reportFrom}}&to={{reportTo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "spend",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "pdf"
+                },
+                {
+                  "key": "groupBy",
+                  "value": "department"
+                },
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PDF export returns a non-empty PDF attachment\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\");",
+                  "    pm.expect(pm.response.responseSize).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 Export budget report as XLSX",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/budget-utilization/export?format=xlsx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "budget-utilization",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "xlsx"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"XLSX export returns a non-empty workbook attachment\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(",
+                  "        \"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"",
+                  "    );",
+                  "    pm.expect(pm.response.responseSize).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.8 Employee dashboard exposes only own requisitions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{employeeId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Employee dashboard hides company PO and spend values\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const summary = pm.response.json().data;",
+                  "    pm.expect(Number(summary.requisitionsByStatus.CONVERTED_TO_PO)).to.be.at.least(1);",
+                  "    pm.expect(Object.values(summary.purchaseOrdersByStatus).every((count) => Number(count) === 0)).to.eql(true);",
+                  "    pm.expect(Number(summary.spendThisYear)).to.eql(0);",
+                  "    pm.expect(summary.spendByDepartment).to.be.empty;",
+                  "    pm.expect(summary.topSuppliers).to.be.empty;",
+                  "    pm.expect(summary.recentPurchaseOrders).to.be.empty;",
+                  "    pm.expect(summary.nextDeliveryDue).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.9 Manager dashboard is scoped to IT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{managerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Manager dashboard shows department-scoped PO and spend data\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const summary = pm.response.json().data;",
+                  "    pm.expect(summary.spendByDepartment.every((row) => row.key === \"IT\")).to.eql(true);",
+                  "    pm.expect(Number(summary.purchaseOrdersByStatus.CLOSED)).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.10 Procurement dashboard includes the completed PO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Procurement dashboard includes company-wide totals\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const summary = pm.response.json().data;",
+                  "    pm.expect(Number(summary.purchaseOrdersByStatus.CLOSED)).to.be.at.least(1);",
+                  "    pm.expect(Number(summary.spendThisYear)).to.be.at.least(1770);",
+                  "    pm.expect(summary.topSuppliers.some((row) => row.supplierCode === pm.collectionVariables.get(\"supplierCode\"))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Validation and access-control checks",
+      "item": [
+        {
+          "name": "6.1 Invalid spend grouping returns 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/spend?groupBy=colour",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "spend"
+              ],
+              "query": [
+                {
+                  "key": "groupBy",
+                  "value": "colour"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unsupported grouping is rejected\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Reversed spend date range returns 400",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{procurementId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/spend?groupBy=department&from=2027-03-31&to=2026-04-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "spend"
+              ],
+              "query": [
+                {
+                  "key": "groupBy",
+                  "value": "department"
+                },
+                {
+                  "key": "from",
+                  "value": "2027-03-31"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-04-01"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reversed date range is rejected\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Manager cannot send a PO reminder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{managerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}/reminder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}",
+                "reminder"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Manager is forbidden from sending reminders\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
