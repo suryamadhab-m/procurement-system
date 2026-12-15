@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useRef,useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import api, { errorMessage, unwrap } from "../api/client";
@@ -31,6 +31,25 @@ export default function PurchaseOrderDetail() {
   const [actionLoading, setActionLoading] = useState(false);
 
   const [dialog, setDialog] = useState("");
+  const evaluationRef = useRef(null);
+  const receiptRef = useRef(null);
+
+  useEffect(() => {
+    if (dialog === "evaluation") {
+      evaluationRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [dialog]);
+  useEffect(() => {
+    if (dialog === "receipt") {
+      receiptRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [dialog]);
   const [remarks, setRemarks] = useState("");
   const [receiptQuantities, setReceiptQuantities] = useState({});
   const [evaluation, setEvaluation] = useState({
@@ -385,6 +404,7 @@ export default function PurchaseOrderDetail() {
         )}
 
         {dialog === "receipt" && (
+            <div ref={receiptRef}>
             <Card>
               <h2 className="mb-3 font-bold text-ink">Receive goods</h2>
 
@@ -437,9 +457,11 @@ export default function PurchaseOrderDetail() {
                 </div>
               </form>
             </Card>
+            </div>
         )}
 
         {dialog === "evaluation" && (
+            <div ref={evaluationRef}>
             <Card>
               <h2 className="mb-3 font-bold text-ink">Evaluate supplier</h2>
 
@@ -502,6 +524,7 @@ export default function PurchaseOrderDetail() {
                 </div>
               </form>
             </Card>
+            </div>
         )}
       </div>
   );
