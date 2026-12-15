@@ -60,6 +60,8 @@ function isEmployeeOnly(user) {
 }
 
 function greetingForHour(hour) {
+  // Midnight to 4:59 am still counts as evening, not morning.
+  if (hour < 5) return "Good evening";
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
