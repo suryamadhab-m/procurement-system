@@ -24,6 +24,9 @@ const STEP_LOOK = {
   ESCALATED: { bg: "bg-danger/10",  text: "text-danger",  icon: AlertTriangle },
 };
 
+// "PROCUREMENT_OFFICER" -> "PROCUREMENT OFFICER" so it can wrap at the space
+const formatRole = (role) => (role ? role.replace(/_/g, " ") : "");
+
 export default function RequisitionDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -236,7 +239,7 @@ export default function RequisitionDetail() {
         </div>
 
         {/* Approval history stepper */}
-        <div>
+        <div className="min-w-0">
           <Card className="space-y-4 p-6">
             <h3 className="m-0 flex items-center gap-2 font-display text-lg font-bold text-ink">
               <ChevronRight className="h-5 w-5 text-amber" />
@@ -266,11 +269,12 @@ export default function RequisitionDetail() {
                         <div className={`absolute left-0 top-0 z-10 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white shadow-sm ${look.bg} ${look.text}`}>
                           <Icon className="h-5 w-5" />
                         </div>
-                        <div className={`rounded-xl p-3 ${look.bg}`}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="font-semibold text-ink">
-                                Level {step.approvalLevel} · {step.approverRole}
+                        <div className={`min-w-0 rounded-xl p-3 ${look.bg}`}>
+                          {/* FIX: text column can shrink/wrap (min-w-0 flex-1); badge never shrinks (shrink-0) */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="break-words font-semibold text-ink">
+                                Level {step.approvalLevel} · {formatRole(step.approverRole)}
                               </div>
                               <div className="mt-0.5 text-sm text-muted">
                                 {who ? (
@@ -290,10 +294,12 @@ export default function RequisitionDetail() {
                                 </div>
                               ) : null}
                             </div>
-                            <StatusBadge status={step.status} />
+                            <div className="shrink-0 whitespace-nowrap">
+                              <StatusBadge status={step.status} />
+                            </div>
                           </div>
                           {step.comments && (
-                            <div className="mt-3 rounded-lg bg-white/60 p-2 text-sm text-text">
+                            <div className="mt-3 break-words rounded-lg bg-white/60 p-2 text-sm text-text">
                               <span className="font-medium text-muted">Comment:</span> {step.comments}
                             </div>
                           )}
