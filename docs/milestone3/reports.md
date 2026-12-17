@@ -15,6 +15,16 @@ The report APIs aggregate purchase orders, supplier evaluations and yearly depar
 
 Supported export types are `spend`, `supplier-performance` and `budget-utilization`. Spend exports also require `groupBy`, `from` and `to`.
 
+## Dashboard
+
+The Dashboard page calls `GET /api/dashboard/summary` with the required `X-User-Id` header. It shows a greeting and fiscal year, requisition and pending-approval counts, and—when available to the user's role—purchase-order, spend and budget KPIs.
+
+- Managers see requisitions, purchase orders, spend and budget data scoped to their department. Procurement, Finance and Admin can view company-wide dashboard data.
+- Employees see only their own requisition and pending-approval activity. Company-wide purchase-order, spend and budget figures, charts, delivery details and recent purchase orders are not shown.
+- Non-Employee users can view spend as a bar chart grouped by department or month. The monthly view requests `/api/reports/spend` for the current Indian fiscal year.
+- The dashboard also shows purchase-order counts by status, the next upcoming delivery when one exists, and the five most recently created purchase orders visible to the user's role.
+- Purchase-order detail navigation is available to Procurement, Finance and Admin. Supplier reminder actions are available to Procurement and Admin and use `POST /api/purchase-orders/{id}/reminder`.
+
 ## Business rules
 
 - Spend uses purchase-order `orderDate` and `grandTotal`, includes both date endpoints, and excludes cancelled orders.
