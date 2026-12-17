@@ -243,8 +243,14 @@ The user switcher allows the team to test the application under different demo i
 |---|---|
 | `docs/api-spec.md` | Human-readable API conventions, endpoint descriptions and implementation notes |
 | `docs/openapi-m3.yaml` | Machine-readable OpenAPI export generated from the running Springdoc endpoint |
-| `docs/milestone3/frontend-requisitions-approvals.md` | Requisitions, approvals, notifications and audit-log frontend guide |
+| `docs/milestone3/purchase-orders.md` | Purchase-order creation and retrieval |
+| `docs/milestone3/po-lifecycle-and-evaluation.md` | PO lifecycle, receipts, timeline and supplier evaluation |
+| `docs/milestone3/reports.md` | Reports and dashboard |
+| `docs/milestone3/frontend-setup.md` | Frontend project setup |
+| `docs/milestone3/frontend-purchase-orders.md` | Purchase-order and supplier screens |
+| `docs/milestone3/frontend-requisition-approval.md` | Requisitions, approvals, notifications and audit-log frontend guide |
 | `docs/milestone3/milestone3-summary.md` | This milestone summary report |
+| `postman/m3/Milestone-3-End-to-End.postman_collection.json` | End-to-end Postman collection (see `postman/m3/README.md`) |
 | `README.md` | Project overview and setup instructions, including frontend startup |
 
 > [!NOTE]
@@ -264,25 +270,31 @@ Milestone 3 requires both API-level and browser-level verification.
 | Submit requisition | 🟢 Successfully tested as part of the create-and-submit flow |
 | Unread notification count API | 🟢 Successfully tested; user ID 2 returned `data.count: 1` |
 | Notification bell | 🟢 Confirmed working after integration into the top bar |
-| API specification update | 📄 Updated documentation prepared |
+| Purchase-order creation, lifecycle, partial and full receipt, evaluation and close | 🟢 Tested in the browser click-through |
+| Three-level requisition approval | 🟢 Tested in the browser click-through |
+| Dashboard and report numbers against the purchase order | 🟢 Checked |
+| Fresh-database run and Milestone 3 Postman collection | 🟢 Run after the final merge |
+| API specification update | 📄 Updated with purchase orders, reports and dashboard |
 | OpenAPI export | 📄 Generated and placed in the designated documentation folder |
 | Frontend requisitions / approvals documentation | 📄 Prepared and placed in the milestone documentation folder |
 
 ### 8.2 ⏳ Remaining end-to-end verification
 
-Complete these against the latest merged backend and frontend before reporting the entire milestone as fully tested:
+These items are still to be verified or recorded against the latest merged backend and frontend:
 
+- [x] Test the approvals queue with each assigned approver
+- [x] Verify purchase-order creation, lifecycle transitions, partial receipts and closure
+- [x] Verify supplier evaluation and budget updates
+- [x] Verify dashboard and report values against database records
+- [x] Run the complete Milestone 3 Postman collection and record the actual result
+- [x] Complete the browser click-through test
 - [ ] Verify requisition list filters and role-specific visibility
 - [ ] Verify requisition detail, approval history, edit and cancel permissions
-- [ ] Test the approvals queue with each assigned approver
-- [ ] Test Approve, Reject and Return, including mandatory comments for Reject and Return
+- [ ] Test Reject and Return, including mandatory comments
 - [ ] Verify notification list refresh and mark-as-read behaviour for multiple demo users
 - [ ] Verify audit-log access for `ADMIN` and `FINANCE` and rejection for unauthorized roles
-- [ ] Verify purchase-order creation, lifecycle transitions, partial receipts and closure
-- [ ] Verify supplier evaluation and budget updates
-- [ ] Verify dashboard and report values against database records
-- [ ] Run the complete Milestone 3 Postman collection and record the actual result
-- [ ] Complete the browser click-through test and check the browser console for errors
+- [ ] Verify report export (PDF / XLSX) and the supplier-performance report
+- [ ] Complete the UI checklist: browser console errors, 1366×768 layout and match with the mockup
 
 > [!CAUTION]
 > Do not describe a feature as fully tested solely because its page, endpoint or documentation exists.
@@ -358,6 +370,6 @@ Before the milestone review, check:
 
 Milestone 3 brings together procurement operations and the React user interface. It extends the system beyond requisition and approval handling by adding the purchase-order lifecycle, supplier evaluation, reporting and audit-related workflows.
 
-The assigned requisition, approval, notification and audit frontend work is documented separately in [`frontend-requisitions-approvals.md`](frontend-requisitions-approvals.md). The API specification and OpenAPI export provide the corresponding API reference.
+The assigned requisition, approval, notification and audit frontend work is documented separately in [`frontend-requisition-approval.md`](frontend-requisition-approval.md). The API specification and OpenAPI export provide the corresponding API reference.
 
-Several integration checks have already been confirmed, including requisition draft creation and submission, the unread-notification count endpoint and the notification bell. The remaining end-to-end checks listed in this report should be completed and recorded before the team presents the milestone as fully verified.
+The end-to-end click-through (requisition, three-level approval, purchase order, receipts, evaluation, close, dashboard and reports) and the fresh-database Postman run have been completed. The remaining checks listed in section 8.2 should be recorded before the team presents the milestone as fully verified.
