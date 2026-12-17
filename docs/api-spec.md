@@ -124,25 +124,23 @@ Errors handled by the current `GlobalExceptionHandler` use this structure:
 | Method | URL | Purpose | Roles allowed |
 |:---:|---|---|---|
 | `POST` | `/api/purchase-orders` | Create a PO from an `APPROVED` requisition | Proc |
-| `GET` | `/api/purchase-orders?status=` | List POs | Proc, Fin, Admin |
-| `GET` | `/api/purchase-orders/{id}` | PO with items | Proc, Fin, Admin, requester |
+| `GET` | `/api/purchase-orders?status=` | List POs | Proc, Fin, Admin, Mgr |
+| `GET` | `/api/purchase-orders/{id}` | PO with items | Proc, Fin, Admin, Mgr, requester |
 | `PATCH` | `/api/purchase-orders/{id}/status` | Change status (`SENT`, `CONFIRMED`, `CLOSED`, `CANCELLED`) | Proc |
 | `POST` | `/api/purchase-orders/{id}/receipts` | Record delivered quantities | Proc |
 | `GET` | `/api/purchase-orders/{id}/timeline` | Status history | Proc, Fin, Admin, requester |
+| `POST` | `/api/purchase-orders/{id}/evaluation` | Rate the supplier after delivery | Proc, Admin |
+| `POST` | `/api/purchase-orders/{id}/reminder` | Send a delivery reminder to the supplier | Proc, Admin |
 
 ### 2.6 📊 Reports (Module 4)
 
 | Method | URL | Purpose | Roles allowed |
 |:---:|---|---|---|
-| `GET` | `/api/reports/spend?groupBy=&from=&to=` | Spend by department / category / supplier | Mgr, Proc, Fin, Admin |
-| `GET` | `/api/reports/supplier-performance` | Supplier scorecards | Mgr, Proc, Fin, Admin |
+| `GET` | `/api/reports/spend?groupBy=&from=&to=` | Spend by department / category / supplier / month | Mgr, Proc, Fin, Admin |
+| `GET` | `/api/reports/supplier-performance` | Supplier scorecards | Proc, Fin, Admin |
 | `GET` | `/api/reports/budget-utilization` | Budget used vs allocated per department | Mgr, Proc, Fin, Admin |
-| `GET` | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report | Mgr, Proc, Fin, Admin |
-|---|---|---|---|
-| GET | `/api/reports/spend?groupBy=&from=&to=` | Spend by department / category / supplier | Mgr, Proc, Fin, Admin |
-| GET | `/api/reports/supplier-performance` | Supplier scorecards | Proc, Fin, Admin |
-| GET | `/api/reports/budget-utilization` | Budget used vs allocated per department | Mgr, Proc, Fin, Admin |
-| GET | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report (inherits the report's roles) | See report above |
+| `GET` | `/api/reports/{type}/export?format=pdf\|xlsx` | Download a report | Same as the report |
+| `GET` | `/api/dashboard/summary` | Dashboard counts, spend and recent POs | All |
 
 ### 2.7 🛠️ Administration
 
@@ -266,17 +264,34 @@ Errors handled by the current `GlobalExceptionHandler` use this structure:
 
 ```json
 {
-  "id": 1,
-  "poNumber": "PO-2026-00001",
-  "requisitionId": 1,
-  "supplier": { "id": 3, "legalName": "TechSource Pvt Ltd" },
-  "status": "CREATED",
-  "orderDate": "2026-11-18",
-  "expectedDeliveryDate": "2026-12-10",
-  "subTotal": 242500.00,
-  "taxAmount": 43650.00,
-  "grandTotal": 286150.00,
-  "currency": "INR"
+  "success": true,
+  "message": "Purchase order PO-2026-00001 created",
+  "data": {
+    "id": 1,
+    "poNumber": "PO-2026-00001",
+    "requisitionId": 1,
+    "prNumber": "PR-2026-00001",
+    "supplierId": 3,
+    "supplierCode": "SUP-0003",
+    "supplierName": "TechSource Pvt Ltd",
+    "createdByName": "Vikram Das",
+    "status": "CREATED",
+    "orderDate": "2026-11-18",
+    "expectedDeliveryDate": "2026-12-10",
+    "paymentTerms": "NET_30",
+    "deliveryAddress": "IT Department, Bhubaneswar Office",
+    "subTotal": 242500.00,
+    "taxAmount": 43650.00,
+    "grandTotal": 286150.00,
+    "currency": "INR",
+    "supplierConfirmedAt": null,
+    "deliveredAt": null,
+    "createdAt": "2026-11-18T10:30:00",
+    "items": [
+      { "id": 1, "itemName": "Laptop", "quantity": 5, "unit": "NOS", "unitPrice": 48500.00, "taxPercent": 18.00, "lineTotal": 242500.00, "receivedQuantity": 0 }
+    ]
+  },
+  "timestamp": "2026-11-18T10:30:00"
 }
 ```
 
@@ -314,7 +329,7 @@ GET /api/reports/spend?groupBy=department&from=2026-04-01&to=2027-03-31
 }
 ```
 
-`groupBy` accepts `department`, `category` or `supplier`. An invalid value or a `from` date after `to` returns **400**.
+`groupBy` accepts `department`, `category`, `supplier` or `month`. An invalid value or a `from` date after `to` returns **400**.
 
 ### 3.5 Reporting endpoints — Milestone 3
 
@@ -439,10 +454,10 @@ Content-Type: application/json
 
 ## 5. 🚀 Milestone 3 – implementation status
 
-This section records the Milestone 3 endpoints assigned to the **requisition, approval, notification and audit-log** workstream.
+This section records the Milestone 3 endpoints: requisitions, approvals, notifications, audit logs, purchase orders, reports and the dashboard.
 
 > [!IMPORTANT]
-> Endpoint paths and HTTP methods below were checked against the controller source available during documentation review. The unread-notification count endpoint was also tested successfully using `X-User-Id: 2`, returning `data.count = 1`. Other endpoints should be retested against the latest merged application before being marked fully verified.
+> Endpoint paths, roles and request bodies were checked against the merged controller and service source. Section 5.8 records which endpoints were tested end to end; the rest should be retested before being marked verified.
 
 ### 5.1 Current request identity and response conventions
 
@@ -581,21 +596,99 @@ GET /api/audit-logs?entityType=REQUISITION&entityId=1
 X-User-Id: 4
 ```
 
-### 5.6 Milestone 3 implementation and verification tracker
+### 5.6 Purchase orders
+
+All purchase-order endpoints require the `X-User-Id` header. Responses use the standard `ApiResponse` wrapper.
+
+| Method | Path | Allowed roles | Success |
+|:---:|---|---|:---:|
+| `POST` | `/api/purchase-orders` | `PROCUREMENT_OFFICER`, `ADMIN` | `201` |
+| `GET` | `/api/purchase-orders?status=` | `PROCUREMENT_OFFICER`, `FINANCE`, `ADMIN`, `MANAGER` | `200` |
+| `GET` | `/api/purchase-orders/{id}` | Same roles, plus the requester of the linked requisition | `200` |
+| `PATCH` | `/api/purchase-orders/{id}/status` | `PROCUREMENT_OFFICER`, `ADMIN` | `200` |
+| `POST` | `/api/purchase-orders/{id}/receipts` | `PROCUREMENT_OFFICER`, `ADMIN` | `200` |
+| `GET` | `/api/purchase-orders/{id}/timeline` | Any request with a valid `X-User-Id` (see the note below) | `200` |
+| `POST` | `/api/purchase-orders/{id}/evaluation` | `PROCUREMENT_OFFICER`, `ADMIN` | `200` |
+| `POST` | `/api/purchase-orders/{id}/reminder` | `PROCUREMENT_OFFICER`, `ADMIN` | `200` |
+
+**Create a purchase order**
+
+```json
+{
+  "requisitionId": 1,
+  "supplierId": 1,
+  "expectedDeliveryDate": "2027-01-15",
+  "paymentTerms": "Net 30",
+  "deliveryAddress": "Head Office, Kolkata",
+  "items": [
+    { "requisitionItemId": 1, "quantity": 5, "unitPrice": 48500.00, "taxPercent": 18.00 }
+  ]
+}
+```
+
+Rules: the requisition must be `APPROVED` and have no open PO; the supplier must be `ACTIVE`; `expectedDeliveryDate` must be in the future; `taxPercent` is 0 to 28 and defaults to 18. Line totals are before tax, and `grandTotal = subTotal + taxAmount`, rounded to 2 decimals. The PO number has the form `PO-2026-00001`. On success the requisition becomes `CONVERTED_TO_PO`.
+
+**Change status.** Body: `{ "status": "SENT", "remarks": "..." }`
+
+| Target status | Allowed from | Notes |
+|---|---|---|
+| `SENT` | `CREATED` | |
+| `CONFIRMED` | `SENT` | Sets `supplierConfirmedAt` |
+| `CANCELLED` | `CREATED`, `SENT`, `CONFIRMED` | `remarks` required; the requisition returns to `APPROVED` |
+| `CLOSED` | `DELIVERED` | Moves the budget from committed to consumed |
+
+An unknown status value returns `400`. Any other transition returns `409`.
+
+**Record a goods receipt.** Body: `{ "items": [ { "poItemId": 1, "quantityReceived": 3 } ] }`. Allowed only when the PO is `CONFIRMED` or `PARTIALLY_DELIVERED` (otherwise `409`). Receiving more than the ordered quantity returns `400`. The status becomes `PARTIALLY_DELIVERED`, and then `DELIVERED` once every item is fully received.
+
+**Evaluate the supplier.** Body: `{ "onTimeScore": 4, "qualityScore": 5, "priceScore": 4, "remarks": "..." }` (scores 1 to 5). Allowed only for `DELIVERED` or `CLOSED` POs (`409` otherwise). A PO can be evaluated once (a second evaluation returns `409`). The supplier's rating is recalculated.
+
+**Timeline.** Returns the status history in order, with the from and to status, who made the change, remarks and the time.
+
+> [!NOTE]
+> In the current implementation the timeline endpoint requires only a valid `X-User-Id`; it does not check the user's role or whether they are the requester.
+
+**Reminder.** Allowed only for `SENT`, `CONFIRMED` or `PARTIALLY_DELIVERED` POs (`409` otherwise). It records an audit entry and returns a message. No email is sent in Milestone 3.
+
+**Common errors:** `403` for a role that is not allowed, `404` for an unknown PO, requisition or supplier, `409` for an invalid state, `400` for validation errors.
+
+### 5.7 Reports and dashboard
+
+| Method | Path | Allowed roles |
+|:---:|---|---|
+| `GET` | `/api/reports/spend?groupBy=&from=&to=` | `MANAGER`, `PROCUREMENT_OFFICER`, `FINANCE`, `ADMIN` |
+| `GET` | `/api/reports/budget-utilization` | Same |
+| `GET` | `/api/reports/supplier-performance` | `PROCUREMENT_OFFICER`, `FINANCE`, `ADMIN` |
+| `GET` | `/api/reports/{type}/export?format=` | Same as the matching report |
+| `GET` | `/api/dashboard/summary` | Any user with a valid `X-User-Id` |
+
+**Spend report.** `groupBy` is required and must be `department`, `category`, `supplier` or `month`; anything else returns `400`. `from` and `to` are `yyyy-MM-dd`. If both are omitted, the current fiscal year (1 April to 31 March) is used. `from` after `to` returns `400`. Cancelled POs are excluded.
+
+**Budget utilization.** Returns allocated, committed, consumed, available and percentage used per department for the current fiscal year.
+
+**Supplier performance.** Returns a scorecard per supplier built from submitted evaluations.
+
+**Export.** `type` is `spend`, `supplier-performance` or `budget-utilization`. `format` is `pdf` or `xlsx`; any other value returns `400`. For `spend`, also pass `groupBy`, `from` and `to`. The response is a file download.
+
+**Dashboard summary.** Returns requisition counts, pending approvals, PO counts by status, spend, budget usage, spend by department, top suppliers, recent POs and the next delivery. A user with only the `EMPLOYEE` role sees only their own data.
+
+**Report scoping.** A user whose only management role is `MANAGER` sees data for their own department. A manager without a department gets `403`.
+
+### 5.8 Milestone 3 implementation and verification tracker
 
 | Area | Endpoint group | Documentation / verification status |
 |---|---|---|
-| Requisitions | `/api/requisitions/**` | 🟡 Controller routes reviewed; create and submit flow previously tested in the frontend |
-| Approvals | `/api/approvals/**` and requisition approval history | 🟡 Controller routes reviewed; complete role-by-role integration test still required |
-| Notifications | `/api/notifications/**` | 🟢 Controller routes reviewed; unread-count endpoint tested successfully |
-| Audit log | `/api/audit-logs` | 🟡 Controller and `ADMIN`/`FINANCE` restriction reviewed; UI and role-based test still required |
-| Purchase orders | `/api/purchase-orders/**` | ⚪ Not included as verified here; confirm against the latest merged controller |
-| Reports and dashboard | `/api/reports/**`, `/api/dashboard/**` | ⚪ Not included as verified here; confirm against the latest merged controllers |
+| Requisitions | `/api/requisitions/**` | 🟢 Create and submit tested in the click-through |
+| Approvals | `/api/approvals/**` and requisition approval history | 🟢 Three-level approval tested in the click-through |
+| Notifications | `/api/notifications/**` | 🟢 Unread-count tested successfully |
+| Audit log | `/api/audit-logs` | 🟡 Controller and `ADMIN`/`FINANCE` restriction reviewed; role-based test still required |
+| Purchase orders | `/api/purchase-orders/**` | 🟢 Create, send, confirm, partial and full receipt, evaluation, close and timeline tested; 🟡 cancel and reminder not tested |
+| Reports and dashboard | `/api/reports/**`, `/api/dashboard/**` | 🟢 Spend, budget and dashboard numbers matched the PO; 🟡 export and supplier-performance not tested |
 
 > [!WARNING]
 > Do not mark an endpoint as integration-tested merely because it appears in this document or in the generated OpenAPI file. Update this tracker after testing the endpoint against the latest merged backend.
 
-### 5.7 Documentation maintenance
+### 5.9 Documentation maintenance
 
 When an API changes:
 
