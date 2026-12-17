@@ -8,26 +8,32 @@ servers:
 - url: http://localhost:8080
   description: Generated server url
 tags:
-- name: Audit Log
-  description: Who did what and when (ADMIN and FINANCE only)
 - name: Categories
   description: View and create supplier categories
-- name: Purchase Requests
-  description: "Create, view, update and change status of purchase requests"
-- name: System
-  description: Environment and database checks
-- name: Notifications
-  description: A user's own in-app notifications
 - name: Suppliers
   description: "Register, view, update and manage suppliers"
 - name: Users
   description: "List users, and (ADMIN only) create users and change roles"
-- name: Master Data
-  description: "Roles, departments, categories, suppliers"
 - name: Approvals
   description: "Approver queue, approve / reject / return, approval history"
+- name: Audit Log
+  description: Who did what and when (ADMIN and FINANCE only)
+- name: Purchase Requests
+  description: "Create, view, update and change status of purchase requests"
+- name: Reports
+  description: "Procurement spend, supplier performance, and budget utilization reports"
+- name: System
+  description: Environment and database checks
+- name: Notifications
+  description: A user's own in-app notifications
+- name: Master Data
+  description: "Roles, departments, categories, suppliers"
 - name: Requisitions
   description: Create and manage purchase requisitions
+- name: Purchase Orders
+  description: Create purchase orders from approved requisitions and read them
+- name: Dashboard
+  description: Role-aware procurement dashboard summary
 paths:
   /api/suppliers/{id}:
     get:
@@ -397,6 +403,144 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePurchaseRequestResponse"
+  /api/purchase-orders:
+    get:
+      tags:
+      - Purchase Orders
+      summary: "List purchase orders, newest first, optionally by status"
+      operationId: getAll_3
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListPurchaseOrderResponse"
+    post:
+      tags:
+      - Purchase Orders
+      summary: "Create a purchase order from an APPROVED requisition (Procurement\
+        \ Officer, Admin)"
+      operationId: create_3
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePurchaseOrderRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePurchaseOrderResponse"
+  /api/purchase-orders/{id}/reminder:
+    post:
+      tags:
+      - purchase-order-lifecycle-controller
+      operationId: sendReminder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+  /api/purchase-orders/{id}/receipts:
+    post:
+      tags:
+      - purchase-order-lifecycle-controller
+      operationId: receiveGoods
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+  /api/purchase-orders/{id}/evaluation:
+    post:
+      tags:
+      - purchase-order-lifecycle-controller
+      operationId: evaluateSupplier
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
   /api/categories:
     get:
       tags:
@@ -414,7 +558,7 @@ paths:
       tags:
       - Categories
       summary: Create a new category (ADMIN only)
-      operationId: create_3
+      operationId: create_4
       parameters:
       - name: X-User-Id
         in: header
@@ -534,7 +678,7 @@ paths:
       tags:
       - Users
       summary: "Create a user (ADMIN only, send X-User-Id 5)"
-      operationId: create_4
+      operationId: create_5
       parameters:
       - name: X-User-Id
         in: header
@@ -615,6 +759,37 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePurchaseRequestResponse"
+  /api/purchase-orders/{id}/status:
+    patch:
+      tags:
+      - purchase-order-lifecycle-controller
+      operationId: updateStatus_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PoStatusRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
   /api/notifications/{id}/read:
     patch:
       tags:
@@ -647,7 +822,7 @@ paths:
       tags:
       - Users
       summary: List all users (no passwords are ever returned)
-      operationId: getAll_3
+      operationId: getAll_4
       responses:
         "200":
           description: OK
@@ -710,6 +885,184 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseListApprovalStepResponse"
+  /api/reports/{type}/export:
+    get:
+      tags:
+      - Reports
+      summary: Download a procurement report as PDF or XLSX
+      operationId: export
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: groupBy
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/reports/supplier-performance:
+    get:
+      tags:
+      - Reports
+      summary: Supplier scorecards aggregated from submitted evaluations
+      operationId: supplierPerformance
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSupplierPerformanceReportResponse"
+  /api/reports/spend:
+    get:
+      tags:
+      - Reports
+      summary: "Spend by department, category, supplier, or month for an inclusive\
+        \ date range"
+      operationId: spend
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: groupBy
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSpendReportResponse"
+  /api/reports/budget-utilization:
+    get:
+      tags:
+      - Reports
+      summary: "Current fiscal-year allocated, committed, consumed, and available\
+        \ budgets"
+      operationId: budgetUtilization
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseBudgetUtilizationReportResponse"
+  /api/purchase-orders/{id}:
+    get:
+      tags:
+      - Purchase Orders
+      summary: Get a purchase order by ID
+      operationId: getById_4
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePurchaseOrderResponse"
+  /api/purchase-orders/{id}/timeline:
+    get:
+      tags:
+      - purchase-order-lifecycle-controller
+      operationId: getTimeline
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
   /api/notifications:
     get:
       tags:
@@ -810,6 +1163,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Category"
+  /api/dashboard/summary:
+    get:
+      tags:
+      - Dashboard
+      summary: "Dashboard counts, spend, budget, suppliers, recent orders and next\
+        \ delivery"
+      operationId: summary
+      parameters:
+      - name: X-User-Id
+        in: header
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseDashboardSummaryResponse"
   /api/audit-logs:
     get:
       tags:
@@ -1229,6 +1603,185 @@ components:
             type: string
         isActive:
           type: boolean
+    CreatePurchaseOrderRequest:
+      type: object
+      properties:
+        requisitionId:
+          type: integer
+          format: int64
+        supplierId:
+          type: integer
+          format: int64
+        expectedDeliveryDate:
+          type: string
+          format: date
+        paymentTerms:
+          type: string
+          maxLength: 50
+          minLength: 0
+        deliveryAddress:
+          type: string
+          maxLength: 255
+          minLength: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PoItemRequest"
+          minItems: 1
+      required:
+      - expectedDeliveryDate
+      - items
+      - requisitionId
+      - supplierId
+    PoItemRequest:
+      type: object
+      properties:
+        requisitionItemId:
+          type: integer
+          format: int64
+        quantity:
+          type: number
+        unitPrice:
+          type: number
+        taxPercent:
+          type: number
+          maximum: 28.00
+          minimum: 0.00
+      required:
+      - quantity
+      - requisitionItemId
+      - unitPrice
+    ApiResponsePurchaseOrderResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/PurchaseOrderResponse"
+        timestamp:
+          type: string
+          format: date-time
+    PoItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        itemName:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        unitPrice:
+          type: number
+        taxPercent:
+          type: number
+        lineTotal:
+          type: number
+        receivedQuantity:
+          type: number
+    PurchaseOrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        poNumber:
+          type: string
+        requisitionId:
+          type: integer
+          format: int64
+        prNumber:
+          type: string
+        supplierId:
+          type: integer
+          format: int64
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        createdByName:
+          type: string
+        status:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        expectedDeliveryDate:
+          type: string
+          format: date
+        paymentTerms:
+          type: string
+        deliveryAddress:
+          type: string
+        subTotal:
+          type: number
+        taxAmount:
+          type: number
+        grandTotal:
+          type: number
+        currency:
+          type: string
+        supplierConfirmedAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PoItemResponse"
+    ReceiptLine:
+      type: object
+      properties:
+        poItemId:
+          type: integer
+          format: int64
+        quantityReceived:
+          type: number
+          minimum: 0.01
+      required:
+      - poItemId
+      - quantityReceived
+    ReceiptRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptLine"
+          minItems: 1
+      required:
+      - items
+    EvaluationRequest:
+      type: object
+      properties:
+        onTimeScore:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        qualityScore:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        priceScore:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        remarks:
+          type: string
+          maxLength: 500
+          minLength: 0
     CategoryRequest:
       type: object
       properties:
@@ -1380,6 +1933,18 @@ components:
           minLength: 1
       required:
       - status
+    PoStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          minLength: 1
+        remarks:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - status
     ApiResponseNotificationResponse:
       type: object
       properties:
@@ -1470,6 +2035,131 @@ components:
         timestamp:
           type: string
           format: date-time
+    ApiResponseSupplierPerformanceReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/SupplierPerformanceReportResponse"
+        timestamp:
+          type: string
+          format: date-time
+    SupplierPerformanceReportResponse:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPerformanceReportRow"
+    SupplierPerformanceReportRow:
+      type: object
+      properties:
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        evaluationCount:
+          type: integer
+          format: int64
+        averageOnTimeScore:
+          type: number
+        averageQualityScore:
+          type: number
+        averagePriceScore:
+          type: number
+        averageOverallScore:
+          type: number
+        latestEvaluationAt:
+          type: string
+          format: date-time
+    ApiResponseSpendReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/SpendReportResponse"
+        timestamp:
+          type: string
+          format: date-time
+    SpendReportResponse:
+      type: object
+      properties:
+        groupBy:
+          type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        currency:
+          type: string
+        totalSpend:
+          type: number
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpendReportRow"
+    SpendReportRow:
+      type: object
+      properties:
+        key:
+          type: string
+        poCount:
+          type: integer
+          format: int64
+        totalSpend:
+          type: number
+        budgetAllocated:
+          type: number
+        budgetUsedPercent:
+          type: number
+    ApiResponseBudgetUtilizationReportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/BudgetUtilizationReportResponse"
+        timestamp:
+          type: string
+          format: date-time
+    BudgetUtilizationReportResponse:
+      type: object
+      properties:
+        fiscalYear:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetUtilizationReportRow"
+    BudgetUtilizationReportRow:
+      type: object
+      properties:
+        departmentCode:
+          type: string
+        departmentName:
+          type: string
+        allocatedAmount:
+          type: number
+        committedAmount:
+          type: number
+        consumedAmount:
+          type: number
+        availableAmount:
+          type: number
+        utilizedAmount:
+          type: number
+        utilizationPercent:
+          type: number
     ApiResponseListPurchaseRequestResponse:
       type: object
       properties:
@@ -1481,6 +2171,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseRequestResponse"
+        timestamp:
+          type: string
+          format: date-time
+    ApiResponseListPurchaseOrderResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseOrderResponse"
         timestamp:
           type: string
           format: date-time
@@ -1599,6 +2303,103 @@ components:
         createdAt:
           type: string
           format: date-time
+    ApiResponseDashboardSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/DashboardSummaryResponse"
+        timestamp:
+          type: string
+          format: date-time
+    DashboardPurchaseOrderRow:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        poNumber:
+          type: string
+        prNumber:
+          type: string
+        supplierName:
+          type: string
+        status:
+          type: string
+        grandTotal:
+          type: number
+        orderDate:
+          type: string
+          format: date
+        expectedDeliveryDate:
+          type: string
+          format: date
+    DashboardSpendRow:
+      type: object
+      properties:
+        key:
+          type: string
+        poCount:
+          type: integer
+          format: int64
+        totalSpend:
+          type: number
+    DashboardSummaryResponse:
+      type: object
+      properties:
+        fiscalYear:
+          type: string
+        requisitionsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        myPendingApprovals:
+          type: integer
+          format: int64
+        dueSoon:
+          type: integer
+          format: int64
+        purchaseOrdersByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        spendThisYear:
+          type: number
+        budgetUsedPercent:
+          type: number
+        budgetAvailable:
+          type: number
+        spendByDepartment:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardSpendRow"
+        topSuppliers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardSupplierSpendRow"
+        recentPurchaseOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardPurchaseOrderRow"
+        nextDeliveryDue:
+          $ref: "#/components/schemas/DashboardPurchaseOrderRow"
+    DashboardSupplierSpendRow:
+      type: object
+      properties:
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        poCount:
+          type: integer
+          format: int64
+        totalSpend:
+          type: number
     ApiResponseListCategory:
       type: object
       properties:
