@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Our design kit: the same colours and fonts as the mockup */
+@theme {
+  --color-ink: #0F1A2B;
+  --color-ink-soft: #1C2A40;
+  --color-sand: #F5F2EC;
+  --color-line: #E2DACB;
+  --color-line-soft: #EFE9DD;
+  --color-amber: #E9A23B;
+  --color-amber-dark: #8A5410;
+  --color-text: #1B2433;
+  --color-muted: #5B6577;
+  --color-success: #2F7D4F;
+  --color-danger: #9A2A16;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--color-sand);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+/* Motion only for people who have not turned animations off in Windows */
+@media (prefers-reduced-motion: no-preference) {
+  /* Cards lift slightly on hover */
+  .lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(15, 26, 43, 0.1);
+  }
+
+  /* Sections, dialogs and toasts slide up gently when they appear */
+  .fade-up {
+    animation: fade-up 0.35s ease both;
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: none; }
+  }
+}

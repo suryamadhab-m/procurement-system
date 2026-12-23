@@ -1,0 +1,40 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/layout/Layout";
+import SignIn from "./pages/SignIn";
+import Dashboard from "./pages/Dashboard";
+import Requisitions from "./pages/Requisitions";
+import RequisitionNew from "./pages/RequisitionNew";
+import RequisitionDetail from "./pages/RequisitionDetail";
+import Approvals from "./pages/Approvals";
+import PurchaseOrders from "./pages/PurchaseOrders";
+import PurchaseOrderNew from "./pages/PurchaseOrderNew";
+import PurchaseOrderDetail from "./pages/PurchaseOrderDetail";
+import Suppliers from "./pages/Suppliers";
+import Reports from "./pages/Reports";
+import AuditLog from "./pages/AuditLog";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignIn />} />
+
+      {/* Every page inside Layout gets the sidebar and top bar, and needs a signed-in user */}
+      <Route element={<Layout />}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/requisitions" element={<Requisitions />} />
+        <Route path="/requisitions/new" element={<RequisitionNew />} />
+        <Route path="/requisitions/:id" element={<RequisitionDetail />} />
+        <Route path="/approvals" element={<Approvals />} />
+        <Route path="/purchase-orders" element={<PurchaseOrders />} />
+        <Route path="/purchase-orders/new" element={<PurchaseOrderNew />} />
+        <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
+        <Route path="/suppliers" element={<Suppliers />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/audit-log" element={<AuditLog />} />
+      </Route>
+
+      {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+}
