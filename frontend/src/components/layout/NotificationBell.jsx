@@ -90,7 +90,7 @@ const fetchCount = useCallback(async () => {
     }
   }, [userId]);
 
-  // Mark a notification as read
+  // Mark a notifications as read
   const markAsRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`, null, {
