@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -42,34 +41,33 @@ export default function NotificationBell({ userId }) {
   const navigate = useNavigate();
 
   // Fetch unread notification count
-  
-const fetchCount = useCallback(async () => {
-  if (!userId) return;
 
-  try {
-    const res = await api.get("/notifications/unread-count", {
-      headers: { "X-User-Id": userId },
-    });
+  const fetchCount = useCallback(async () => {
+    if (!userId) return;
 
-    const result = unwrap(res);
+    try {
+      const res = await api.get("/notifications/unread-count", {
+        headers: { "X-User-Id": userId },
+      });
 
-    // Support both wrapped and unwrapped API responses
-    const unreadCount =
-      result?.data?.count ??
-      result?.count ??
-      res?.data?.data?.count ??
-      res?.data?.count ??
-      0;
+      const result = unwrap(res);
 
-    console.log("Notification API response:", res);
-    console.log("Extracted unread count:", unreadCount);
+      // Support both wrapped and unwrapped API responses
+      const unreadCount =
+        result?.data?.count ??
+        result?.count ??
+        res?.data?.data?.count ??
+        res?.data?.count ??
+        0;
 
-    setCount(Number(unreadCount));
-  } catch (err) {
-    console.error("Failed to fetch unread count:", err);
-  }
-}, [userId]);
+      console.log("Notification API response:", res);
+      console.log("Extracted unread count:", unreadCount);
 
+      setCount(Number(unreadCount));
+    } catch (err) {
+      console.error("Failed to fetch unread count:", err);
+    }
+  }, [userId]);
 
   // Fetch notification list
   const fetchNotifications = useCallback(async () => {
@@ -82,7 +80,9 @@ const fetchCount = useCallback(async () => {
         headers: { "X-User-Id": userId },
       });
 
-      setNotifications(unwrap(res) ?? []);
+      setNotifications(
+        (unwrap(res) ?? []).map((n) => ({ ...n, read: n.isRead })),
+      );
     } catch (err) {
       console.error("Failed to fetch notifications:", err);
     } finally {
@@ -90,7 +90,7 @@ const fetchCount = useCallback(async () => {
     }
   }, [userId]);
 
-  // Mark a notification as read
+  // mark a notification as read
   const markAsRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`, null, {
@@ -101,8 +101,8 @@ const fetchCount = useCallback(async () => {
         prev.map((notification) =>
           notification.id === id
             ? { ...notification, read: true }
-            : notification
-        )
+            : notification,
+        ),
       );
 
       setCount((prev) => Math.max(0, prev - 1));
@@ -181,13 +181,9 @@ const fetchCount = useCallback(async () => {
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <h3 className="font-semibold text-ink">
-              Notifications
-            </h3>
+            <h3 className="font-semibold text-ink">Notifications</h3>
 
-            <span className="text-xs text-muted">
-              {count} unread
-            </span>
+            <span className="text-xs text-muted">{count} unread</span>
           </div>
 
           {/* Notification list */}
@@ -203,16 +199,13 @@ const fetchCount = useCallback(async () => {
             ) : (
               <ul className="divide-y divide-line">
                 {notifications.map((notification) => {
-                  const IconComponent =
-                    ICONS[notification.type] || Bell;
+                  const IconComponent = ICONS[notification.type] || Bell;
 
                   return (
                     <li key={notification.id}>
                       <button
                         type="button"
-                        onClick={() =>
-                          handleNotificationClick(notification)
-                        }
+                        onClick={() => handleNotificationClick(notification)}
                         className={`flex w-full cursor-pointer items-start gap-3 p-3.5 text-left transition-colors hover:bg-sand ${
                           !notification.read ? "bg-[#FEFBF5]" : ""
                         }`}
@@ -220,17 +213,13 @@ const fetchCount = useCallback(async () => {
                         {/* Icon */}
                         <div
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
-                            notification.read
-                              ? "bg-line"
-                              : "bg-amber/15"
+                            notification.read ? "bg-line" : "bg-amber/15"
                           }`}
                         >
                           <IconComponent
                             size={16}
                             className={
-                              notification.read
-                                ? "text-muted"
-                                : "text-amber"
+                              notification.read ? "text-muted" : "text-amber"
                             }
                             aria-hidden="true"
                           />
@@ -241,9 +230,7 @@ const fetchCount = useCallback(async () => {
                           <div className="flex items-center justify-between gap-2">
                             <p
                               className={`text-sm font-medium ${
-                                !notification.read
-                                  ? "text-ink"
-                                  : "text-muted"
+                                !notification.read ? "text-ink" : "text-muted"
                               }`}
                             >
                               {notification.title}
@@ -261,8 +248,7 @@ const fetchCount = useCallback(async () => {
                           {notification.referenceType &&
                             notification.referenceId && (
                               <p className="mt-1.5 text-xs font-medium text-amber-dark">
-                                {notification.referenceType ===
-                                "REQUISITION"
+                                {notification.referenceType === "REQUISITION"
                                   ? "PR"
                                   : "PO"}
                                 - {notification.referenceId}
