@@ -90,7 +90,7 @@ export default function NotificationBell({ userId }) {
     }
   }, [userId]);
 
-  // Mark a notification as read
+  // mark a notification as read
   const markAsRead = async (id) => {
     try {
       await api.patch(`/notifications/${id}/read`, null, {
