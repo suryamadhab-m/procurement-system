@@ -4,3 +4,11 @@ target/
 .vscode/
 *.log
 .DS_Store
+logs/
+
+# Secrets: never commit
+.env
+
+# Frontend build output
+node_modules/
+dist/
