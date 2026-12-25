@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.service.SystemStatusService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

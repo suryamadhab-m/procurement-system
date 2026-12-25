@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 class PurchaseOrderControllerTest {
-
+    @Autowired TestTokens tokens;
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired RequisitionService requisitionService;
@@ -60,7 +60,7 @@ class PurchaseOrderControllerTest {
                 )});
 
         mockMvc.perform(post("/api/purchase-orders")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
@@ -80,7 +80,7 @@ class PurchaseOrderControllerTest {
                 "items", new Object[]{});
 
         mockMvc.perform(post("/api/purchase-orders")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())

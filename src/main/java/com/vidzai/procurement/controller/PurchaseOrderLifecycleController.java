@@ -1,6 +1,8 @@
 
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.*;
 import com.vidzai.procurement.exception.InvalidStatusException;
 import com.vidzai.procurement.service.PurchaseOrderLifecycleService;
@@ -26,7 +28,7 @@ public class PurchaseOrderLifecycleController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> updateStatus(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody PoStatusRequest request) {
 
         String status = request.getStatus().trim().toUpperCase();
@@ -48,7 +50,7 @@ public class PurchaseOrderLifecycleController {
     @PostMapping("/{id}/receipts")
     public ResponseEntity<?> receiveGoods(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody ReceiptRequest request) {
 
         PurchaseOrderResponse response = lifecycleService.receiveGoods(
@@ -61,7 +63,7 @@ public class PurchaseOrderLifecycleController {
     @PostMapping("/{id}/evaluation")
     public ResponseEntity<?> evaluateSupplier(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody EvaluationRequest request) {
 
         EvaluationResponse response =
@@ -74,7 +76,7 @@ public class PurchaseOrderLifecycleController {
     @GetMapping("/{id}/timeline")
     public ResponseEntity<?> getTimeline(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId) {
+            @CurrentUser Long userId) {
 
         return ResponseEntity.ok(
                 ApiResponse.success(
@@ -86,7 +88,7 @@ public class PurchaseOrderLifecycleController {
     @PostMapping("/{id}/reminder")
     public ResponseEntity<?> sendReminder(
             @PathVariable Long id,
-            @RequestHeader("X-User-Id") Long userId) {
+            @CurrentUser Long userId) {
 
         String message = lifecycleService.sendReminder(id, userId);
 

@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.SupplierRequest;
 import com.vidzai.procurement.dto.SupplierResponse;
@@ -30,7 +32,7 @@ public class SupplierController {
     @PostMapping
     @Operation(summary = "Register a new supplier (PROCUREMENT_OFFICER or ADMIN, status PENDING_VERIFICATION)")
     public ResponseEntity<ApiResponse<SupplierResponse>> create(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody SupplierRequest request) {
 
         SupplierResponse created = service.create(request, userId);
@@ -61,7 +63,7 @@ public class SupplierController {
     @Operation(summary = "Update supplier details (not allowed for BLACKLISTED suppliers)")
     public ResponseEntity<ApiResponse<SupplierResponse>> update(
             @PathVariable("id") Long id,
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody SupplierRequest request) {
 
         return ResponseEntity.ok(ApiResponse.success("Supplier updated successfully",
@@ -72,7 +74,7 @@ public class SupplierController {
     @Operation(summary = "Verify (ACTIVE), suspend or blacklist a supplier; remarks required to suspend or blacklist")
     public ResponseEntity<ApiResponse<SupplierResponse>> changeStatus(
             @PathVariable("id") Long id,
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody SupplierStatusRequest request) {
 
         SupplierResponse updated = service.changeStatus(id, request, userId);

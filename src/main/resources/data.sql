@@ -126,3 +126,7 @@ INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
 SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0003' AND c.code = 'SERVICES';
 INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
 SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0004' AND c.code = 'IT_HW';
+
+-- Milestone 4: demo password Demo@123 for every seeded demo user (FAKE data only)
+UPDATE users SET password_hash = '$2a$10$Sq0UQWvFRovimvC56vQfyOeNB9nhrJjdkN3wN6beH4.Z5H7OxjiTi'
+ WHERE password_hash = 'NOT_SET';

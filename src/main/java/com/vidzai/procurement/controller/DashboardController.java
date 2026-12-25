@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.DashboardSummaryResponse;
 import com.vidzai.procurement.service.DashboardSummaryService;
@@ -25,7 +27,7 @@ public class DashboardController {
     @GetMapping("/summary")
     @Operation(summary = "Dashboard counts, spend, budget, suppliers, recent orders and next delivery")
     public ResponseEntity<ApiResponse<DashboardSummaryResponse>> summary(
-            @RequestHeader("X-User-Id") Long userId) {
+            @CurrentUser Long userId) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Dashboard summary loaded", dashboardSummaryService.getSummary(userId)));
     }

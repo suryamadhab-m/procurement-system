@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 class ReportControllerTest {
-
+    @Autowired TestTokens tokens;
     @Autowired MockMvc mockMvc;
     @Autowired RequisitionService requisitionService;
     @Autowired PurchaseOrderService purchaseOrderService;
@@ -69,7 +69,7 @@ class ReportControllerTest {
         createPurchaseOrder("EMP-001", "IT_HW", "48500");
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "department")
                         .param("from", LocalDate.now().minusDays(1).toString())
                         .param("to", LocalDate.now().plusDays(1).toString()))
@@ -89,7 +89,7 @@ class ReportControllerTest {
         createPurchaseOrder("EMP-002", "OFFICE", "1000");
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("MGR-001"))
+                        .header("Authorization", tokens.bearer(id("MGR-001")))
                         .param("groupBy", "department")
                         .param("from", LocalDate.now().minusDays(1).toString())
                         .param("to", LocalDate.now().plusDays(1).toString()))
@@ -98,7 +98,7 @@ class ReportControllerTest {
                 .andExpect(jsonPath("$.data.rows[0].key").value("IT"));
 
         mockMvc.perform(get("/api/reports/budget-utilization")
-                        .header("X-User-Id", id("MGR-001")))
+                        .header("Authorization", tokens.bearer(id("MGR-001"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rows.length()").value(1))
                 .andExpect(jsonPath("$.data.rows[0].departmentCode").value("IT"));
@@ -110,14 +110,14 @@ class ReportControllerTest {
         String to = LocalDate.now().minusDays(1).toString();
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "user")
                         .param("from", from)
                         .param("to", to))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "supplier")
                         .param("from", from)
                         .param("to", to))
@@ -125,7 +125,7 @@ class ReportControllerTest {
                 .andExpect(jsonPath("$.message").value("from date must be on or before to date"));
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "supplier")
                         .param("from", "not-a-date")
                         .param("to", LocalDate.now().toString()))
@@ -134,7 +134,7 @@ class ReportControllerTest {
                         "Invalid value 'not-a-date' for 'from'. It must be a date in yyyy-MM-dd format."));
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "colour")
                         .param("from", from)
                         .param("to", from))
@@ -151,7 +151,7 @@ class ReportControllerTest {
         purchaseOrderRepository.saveAndFlush(may);
 
         mockMvc.perform(get("/api/reports/spend")
-                        .header("X-User-Id", id("PRO-001"))
+                        .header("Authorization", tokens.bearer(id("PRO-001")))
                         .param("groupBy", "month")
                         .param("from", "2026-04-01")
                         .param("to", "2026-05-31"))
@@ -176,7 +176,7 @@ class ReportControllerTest {
         approvalStepRepository.saveAndFlush(pendingStep);
 
         mockMvc.perform(get("/api/dashboard/summary")
-                        .header("X-User-Id", id("MGR-001")))
+                        .header("Authorization", tokens.bearer(id("MGR-001"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.myPendingApprovals").value(1))
                 .andExpect(jsonPath("$.data.dueSoon").value(1));
@@ -188,7 +188,7 @@ class ReportControllerTest {
         createPurchaseOrder("EMP-002", "OFFICE", "1000");
 
         mockMvc.perform(get("/api/dashboard/summary")
-                        .header("X-User-Id", id("EMP-001")))
+                        .header("Authorization", tokens.bearer(id("EMP-001"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.requisitionsByStatus.CONVERTED_TO_PO").value(1));
     }
@@ -199,7 +199,7 @@ class ReportControllerTest {
         createPurchaseOrder("EMP-002", "OFFICE", "1000");
 
         mockMvc.perform(get("/api/dashboard/summary")
-                        .header("X-User-Id", id("MGR-001")))
+                        .header("Authorization", tokens.bearer(id("MGR-001"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.purchaseOrdersByStatus.CREATED").value(1))
                 .andExpect(jsonPath("$.data.recentPurchaseOrders.length()").value(1))
@@ -214,7 +214,7 @@ class ReportControllerTest {
         for (String groupBy : List.of("category", "supplier")) {
             String expectedKey = groupBy.equals("category") ? "IT_HW" : "SUP-0001";
             mockMvc.perform(get("/api/reports/spend")
-                            .header("X-User-Id", id("PRO-001"))
+                            .header("Authorization", tokens.bearer(id("PRO-001")))
                             .param("groupBy", groupBy)
                             .param("from", LocalDate.now().minusDays(1).toString())
                             .param("to", LocalDate.now().plusDays(1).toString()))
@@ -238,21 +238,21 @@ class ReportControllerTest {
         supplierPerformanceRepository.saveAndFlush(evaluation);
 
         mockMvc.perform(get("/api/reports/supplier-performance")
-                        .header("X-User-Id", id("PRO-001")))
+                        .header("Authorization", tokens.bearer(id("PRO-001"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rows[0].supplierCode").value("SUP-0001"))
                 .andExpect(jsonPath("$.data.rows[0].evaluationCount").value(1))
                 .andExpect(jsonPath("$.data.rows[0].averageOverallScore").value(4.0));
 
         mockMvc.perform(get("/api/reports/supplier-performance")
-                        .header("X-User-Id", id("MGR-001")))
+                        .header("Authorization", tokens.bearer(id("MGR-001"))))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void exportsReportsAsValidPdfAndXlsxAttachments() throws Exception {
         MvcResult pdfResult = mockMvc.perform(get("/api/reports/budget-utilization/export")
-                        .header("X-User-Id", id("FIN-001"))
+                        .header("Authorization", tokens.bearer(id("FIN-001")))
                         .param("format", "pdf"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF))
@@ -266,7 +266,7 @@ class ReportControllerTest {
         }
 
         MvcResult xlsxResult = mockMvc.perform(get("/api/reports/budget-utilization/export")
-                        .header("X-User-Id", id("FIN-001"))
+                        .header("Authorization", tokens.bearer(id("FIN-001")))
                         .param("format", "xlsx"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(
@@ -289,7 +289,7 @@ class ReportControllerTest {
         createPurchaseOrder("EMP-002", "OFFICE", "1000");
 
         mockMvc.perform(get("/api/dashboard/summary")
-                        .header("X-User-Id", id("EMP-001")))
+                        .header("Authorization", tokens.bearer(id("EMP-001"))))
                 .andExpect(status().isOk())
                 // Requisition counts must still be requester-scoped (EMP-001 owns 1 requisition,
                 // now CONVERTED_TO_PO, so the status entry for that value must be 1).

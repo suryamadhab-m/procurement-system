@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.ApprovalStepResponse;
 import com.vidzai.procurement.dto.DecisionRequest;
@@ -31,14 +33,14 @@ public class ApprovalController {
 
     @GetMapping("/approvals/pending")
     @Operation(summary = "My approval queue (uses X-User-Id): PENDING steps I can act on, oldest deadline first")
-    public ResponseEntity<ApiResponse<List<PendingApprovalResponse>>> pending(@RequestHeader("X-User-Id") Long userId) {
+    public ResponseEntity<ApiResponse<List<PendingApprovalResponse>>> pending(@CurrentUser Long userId) {
         List<PendingApprovalResponse> list = approvalService.pendingFor(userId);
         return ResponseEntity.ok(ApiResponse.success(list.size() + " pending approval(s)", list));
     }
 
     @PostMapping("/approvals/{stepId}/approve")
     @Operation(summary = "Approve a PENDING step; moves to the next level or finishes as APPROVED (comments optional)")
-    public ResponseEntity<ApiResponse<ApprovalStepResponse>> approve(@RequestHeader("X-User-Id") Long userId,
+    public ResponseEntity<ApiResponse<ApprovalStepResponse>> approve(@CurrentUser Long userId,
                                                                      @PathVariable("stepId") Long stepId,
                                                                      @Valid @RequestBody(required = false) DecisionRequest body) {
         ApprovalStepResponse result = approvalService.approve(stepId, userId, commentsOf(body));
@@ -48,7 +50,7 @@ public class ApprovalController {
 
     @PostMapping("/approvals/{stepId}/reject")
     @Operation(summary = "Reject a PENDING step; the requisition becomes REJECTED (comments required)")
-    public ResponseEntity<ApiResponse<ApprovalStepResponse>> reject(@RequestHeader("X-User-Id") Long userId,
+    public ResponseEntity<ApiResponse<ApprovalStepResponse>> reject(@CurrentUser Long userId,
                                                                     @PathVariable("stepId") Long stepId,
                                                                     @Valid @RequestBody(required = false) DecisionRequest body) {
         ApprovalStepResponse result = approvalService.reject(stepId, userId, commentsOf(body));
@@ -57,7 +59,7 @@ public class ApprovalController {
 
     @PostMapping("/approvals/{stepId}/return")
     @Operation(summary = "Return a PENDING step to the requester for changes (comments required)")
-    public ResponseEntity<ApiResponse<ApprovalStepResponse>> returnForChanges(@RequestHeader("X-User-Id") Long userId,
+    public ResponseEntity<ApiResponse<ApprovalStepResponse>> returnForChanges(@CurrentUser Long userId,
                                                                               @PathVariable("stepId") Long stepId,
                                                                               @Valid @RequestBody(required = false) DecisionRequest body) {
         ApprovalStepResponse result = approvalService.returnForChanges(stepId, userId, commentsOf(body));

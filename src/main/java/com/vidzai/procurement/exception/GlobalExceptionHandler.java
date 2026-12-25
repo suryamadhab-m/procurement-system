@@ -3,6 +3,7 @@ package com.vidzai.procurement.exception;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -67,6 +68,18 @@ public class GlobalExceptionHandler {
                 null);
     }
 
+    /** 401 - wrong email or password (Milestone 4). */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<Map<String, Object>> unauthorized(UnauthorizedException ex) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), null);
+    }
+
+    /** 403 - signed in, but the role is not allowed (@PreAuthorize, Milestone 4). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> accessDenied(AccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "You do not have permission for this action", null);
+    }
+
     /** 403 - user lacks the role, is not the owner, or tries to approve their own requisition. */
     @ExceptionHandler(ForbiddenActionException.class)
     public ResponseEntity<Map<String, Object>> forbidden(ForbiddenActionException ex) {
@@ -85,11 +98,10 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
     }
 
-    /** 400 - a required header is missing, e.g. X-User-Id (who is doing the action). */
+    /** 400 - a required header is missing. */
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<Map<String, Object>> missingHeader(MissingRequestHeaderException ex) {
-        return build(HttpStatus.BAD_REQUEST,
-                ex.getHeaderName() + " header is required (the ID of the user doing this action).", null);
+        return build(HttpStatus.BAD_REQUEST, ex.getHeaderName() + " header is required.", null);
     }
 
     private ResponseEntity<Map<String, Object>> build(HttpStatus status, String message, Object details) {
