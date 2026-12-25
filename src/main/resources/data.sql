@@ -126,3 +126,49 @@ INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
 SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0003' AND c.code = 'SERVICES';
 INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
 SELECT s.id, c.id FROM suppliers s, categories c WHERE s.supplier_code = 'SUP-0004' AND c.code = 'IT_HW';
+
+-- ===== Milestone 4: automation and supplier portal (FAKE demo data) =====
+INSERT IGNORE INTO roles (name, description)
+VALUES ('SUPPLIER', 'Supplier portal user: sees and updates own orders');
+
+-- A second IT hardware supplier, so automatic selection has two to compare
+INSERT IGNORE INTO suppliers (supplier_code, legal_name, contact_person, email, phone, gst_number,
+       pan_number, address_line, city, state, payment_terms, status, rating, registered_by,
+       verified_by, verified_at)
+SELECT 'SUP-0005', 'Zenith Electronics Pvt Ltd', 'Rohit Panda', 'sales@zenith.demo.local',
+       '9000000205', '21AACCZ3456P1Z4', 'AACCZ3456P', 'Unit 4, Mancheswar', 'Bhubaneswar',
+       'Odisha', 'NET_30',
+       'ACTIVE', 4.10, u.id, u.id, CURRENT_TIMESTAMP FROM users u WHERE u.employee_code = 'PRO-001';
+INSERT IGNORE INTO supplier_categories (supplier_id, category_id)
+SELECT s.id, c.id FROM suppliers s, categories c
+WHERE s.supplier_code = 'SUP-0005' AND c.code = 'IT_HW';
+
+-- Catalog: supplier, category, item, price, stock, lead time (days)
+INSERT IGNORE INTO supplier_products (supplier_id, category_id, item_name, unit_price, available_qty,
+       lead_time_days)
+SELECT s.id, c.id, x.item, x.price, x.qty, x.lead_days
+FROM (SELECT 'SUP-0001' code, 'IT_HW' cat, 'Laptop' item, 52000.00 price, 20 qty, 5 lead_days
+      UNION ALL SELECT 'SUP-0001', 'IT_HW', 'Monitor', 12500.00, 30, 3
+      UNION ALL SELECT 'SUP-0001', 'IT_HW', 'Keyboard and mouse set', 1800.00, 100, 2
+      UNION ALL SELECT 'SUP-0005', 'IT_HW', 'Laptop', 48500.00, 8, 7
+      UNION ALL SELECT 'SUP-0005', 'IT_HW', 'Monitor', 11900.00, 15, 4
+      UNION ALL SELECT 'SUP-0002', 'FURN', 'Office chair', 6500.00, 40, 6
+      UNION ALL SELECT 'SUP-0002', 'OFFICE', 'A4 paper ream', 280.00, 500, 2) x
+JOIN suppliers s ON s.supplier_code = x.code
+JOIN categories c ON c.code = x.cat;
+
+-- One portal login per supplier (same email as the supplier record)
+INSERT IGNORE INTO users (employee_code, full_name, email, password_hash, phone) VALUES
+ ('SUPU-001', 'Sanjay Mohanty (Apex IT)', 'sales@apexit.demo.local', 'NOT_SET', '9000000201'),
+ ('SUPU-002', 'Rekha Swain (Kalinga Office)', 'orders@kalingaoffice.demo.local', 'NOT_SET',
+  '9000000202'),
+ ('SUPU-003', 'Rohit Panda (Zenith)', 'sales@zenith.demo.local', 'NOT_SET', '9000000205');
+INSERT IGNORE INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.employee_code LIKE 'SUPU-%' AND r.name = 'SUPPLIER';
+INSERT IGNORE INTO supplier_users (user_id, supplier_id)
+SELECT u.id, s.id FROM users u JOIN suppliers s ON s.email = u.email
+WHERE u.employee_code LIKE 'SUPU-%';
+
+-- Milestone 4: demo password Demo@123 for every seeded demo user (FAKE data only)
+UPDATE users SET password_hash = '$2a$10$Sq0UQWvFRovimvC56vQfyOeNB9nhrJjdkN3wN6beH4.Z5H7OxjiTi'
+ WHERE password_hash = 'NOT_SET';

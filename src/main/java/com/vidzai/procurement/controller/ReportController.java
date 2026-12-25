@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.BudgetUtilizationReportResponse;
 import com.vidzai.procurement.dto.SpendReportResponse;
@@ -37,7 +39,7 @@ public class ReportController {
     @GetMapping("/spend")
     @Operation(summary = "Spend by department, category, supplier, or month for an inclusive date range")
     public ResponseEntity<ApiResponse<SpendReportResponse>> spend(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @RequestParam("groupBy") String groupBy,
             @RequestParam(name = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -50,7 +52,7 @@ public class ReportController {
     @GetMapping("/supplier-performance")
     @Operation(summary = "Supplier scorecards aggregated from submitted evaluations")
     public ResponseEntity<ApiResponse<SupplierPerformanceReportResponse>> supplierPerformance(
-            @RequestHeader("X-User-Id") Long userId) {
+            @CurrentUser Long userId) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Supplier performance report generated", reportService.supplierPerformance(userId)));
     }
@@ -58,7 +60,7 @@ public class ReportController {
     @GetMapping("/budget-utilization")
     @Operation(summary = "Current fiscal-year allocated, committed, consumed, and available budgets")
     public ResponseEntity<ApiResponse<BudgetUtilizationReportResponse>> budgetUtilization(
-            @RequestHeader("X-User-Id") Long userId) {
+            @CurrentUser Long userId) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Budget utilization report generated", reportService.budgetUtilization(userId)));
     }
@@ -66,7 +68,7 @@ public class ReportController {
     @GetMapping("/{type}/export")
     @Operation(summary = "Download a procurement report as PDF or XLSX")
     public ResponseEntity<byte[]> export(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("type") String type,
             @RequestParam("format") String format,
             @RequestParam(name = "groupBy", required = false) String groupBy,

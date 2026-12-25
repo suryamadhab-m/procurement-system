@@ -106,6 +106,50 @@ CREATE TABLE IF NOT EXISTS supplier_categories (
     CONSTRAINT fk_sc_category FOREIGN KEY (category_id) REFERENCES categories (id)
 );
 
+
+-- What each supplier sells: price, stock and delivery time (used by automatic selection, M4)
+CREATE TABLE IF NOT EXISTS supplier_products (
+    id             BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    supplier_id    BIGINT        NOT NULL,
+    category_id    BIGINT        NOT NULL,
+    item_name      VARCHAR(150)  NOT NULL,
+    unit           VARCHAR(20)   NOT NULL DEFAULT 'NOS',
+    unit_price     DECIMAL(15,2) NOT NULL,
+    available_qty  DECIMAL(12,2) NOT NULL DEFAULT 0,
+    lead_time_days INT           NOT NULL DEFAULT 7,
+    is_active      BOOLEAN       NOT NULL DEFAULT TRUE,
+    updated_at     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_supplier_item UNIQUE (supplier_id, item_name),
+    CONSTRAINT chk_sprod CHECK (unit_price > 0 AND available_qty >= 0 AND lead_time_days >= 1),
+    CONSTRAINT fk_sprod_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers (id),
+    CONSTRAINT fk_sprod_category FOREIGN KEY (category_id) REFERENCES categories (id)
+);
+
+-- Which user accounts belong to which supplier (supplier portal logins, M4)
+CREATE TABLE IF NOT EXISTS supplier_users (
+    user_id     BIGINT NOT NULL PRIMARY KEY,
+    supplier_id BIGINT NOT NULL,
+    CONSTRAINT fk_su_user     FOREIGN KEY (user_id)     REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_su_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers (id)
+);
+
+-- One-time codes for sign-in and password reset (stored hashed, never as plain text, M4)
+CREATE TABLE IF NOT EXISTS otp_codes (
+    id           BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    challenge_id VARCHAR(36)  NOT NULL,
+    user_id      BIGINT       NOT NULL,
+    purpose      VARCHAR(10)  NOT NULL,
+    code_hash    VARCHAR(100) NOT NULL,
+    expires_at   TIMESTAMP    NOT NULL,
+    attempts     INT          NOT NULL DEFAULT 0,
+    used         BOOLEAN      NOT NULL DEFAULT FALSE,
+    last_sent_at TIMESTAMP    NOT NULL,
+    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_otp_challenge UNIQUE (challenge_id),
+    CONSTRAINT chk_otp_purpose CHECK (purpose IN ('LOGIN','RESET')),
+    CONSTRAINT fk_otp_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
 -- ---------------------------------------------------------------------
 -- C. WORKFLOW AUTOMATION (Module 2)
 -- ---------------------------------------------------------------------
@@ -213,7 +257,7 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     po_number              VARCHAR(30)   NOT NULL UNIQUE,   -- e.g. PO-2026-00001
     requisition_id         BIGINT        NOT NULL,          -- every PO comes from an approved PR
     supplier_id            BIGINT        NOT NULL,
-    created_by             BIGINT        NOT NULL,          -- procurement officer
+    created_by             BIGINT        NOT NULL,          -- procurement officer (or final approver for automatic POs)
     order_date             DATE          NOT NULL,
     expected_delivery_date DATE,
     sub_total              DECIMAL(15,2) NOT NULL DEFAULT 0,
@@ -225,10 +269,15 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     status                 VARCHAR(30)   NOT NULL DEFAULT 'CREATED',
     supplier_confirmed_at  TIMESTAMP     NULL,
     delivered_at           TIMESTAMP     NULL,
+    auto_generated         BOOLEAN       NOT NULL DEFAULT FALSE,  -- created by the system on approval (M4)
+    selection_score        DECIMAL(5,2),                          -- winner's score out of 100
+    selection_note         VARCHAR(500),                          -- why this supplier was chosen
+    dispatched_at          TIMESTAMP     NULL,
+    tracking_reference     VARCHAR(100),                          -- courier / docket number
     created_at             TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at             TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT chk_po_status CHECK (status IN ('CREATED','SENT','CONFIRMED','PARTIALLY_DELIVERED',
-                                               'DELIVERED','CLOSED','CANCELLED')),
+    CONSTRAINT chk_po_status CHECK (status IN ('CREATED','SENT','CONFIRMED','PROCESSING',
+        'DISPATCHED','PARTIALLY_DELIVERED','DELIVERED','CLOSED','CANCELLED')),
     CONSTRAINT fk_po_requisition FOREIGN KEY (requisition_id) REFERENCES purchase_requisitions (id),
     CONSTRAINT fk_po_supplier    FOREIGN KEY (supplier_id)    REFERENCES suppliers (id),
     CONSTRAINT fk_po_created_by  FOREIGN KEY (created_by)     REFERENCES users (id)

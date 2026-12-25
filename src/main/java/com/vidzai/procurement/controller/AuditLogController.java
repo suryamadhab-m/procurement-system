@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.AuditLogResponse;
 import com.vidzai.procurement.service.AuditQueryService;
@@ -24,7 +26,7 @@ public class AuditLogController {
     @GetMapping
     @Operation(summary = "History of one record, newest first. Example: entityType=REQUISITION&entityId=1")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> history(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @RequestParam("entityType") String entityType,
             @RequestParam("entityId") Long entityId) {
         List<AuditLogResponse> rows = auditQueryService.history(entityType, entityId, userId);

@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.RequisitionResponse;
 import com.vidzai.procurement.dto.RequisitionRequest;
@@ -27,7 +29,7 @@ public class RequisitionController {
     @PostMapping
     @Operation(summary = "Create a draft requisition")
     public ResponseEntity<ApiResponse<RequisitionResponse>> create(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody RequisitionRequest request) {
         RequisitionResponse created = requisitionService.create(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -37,7 +39,7 @@ public class RequisitionController {
     @GetMapping
     @Operation(summary = "List requisitions visible to the current user")
     public ResponseEntity<ApiResponse<List<RequisitionResponse>>> getAll(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @RequestParam(value = "status", required = false) String status) {
         List<RequisitionResponse> requisitions = requisitionService.getAll(status, userId);
         return ResponseEntity.ok(ApiResponse.success(
@@ -47,7 +49,7 @@ public class RequisitionController {
     @GetMapping("/{id}")
     @Operation(summary = "Get a requisition by ID")
     public ResponseEntity<ApiResponse<RequisitionResponse>> getById(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Requisition found", requisitionService.getById(id, userId)));
@@ -56,7 +58,7 @@ public class RequisitionController {
     @PutMapping("/{id}")
     @Operation(summary = "Update a draft or returned requisition")
     public ResponseEntity<ApiResponse<RequisitionResponse>> update(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("id") Long id,
             @Valid @RequestBody RequisitionRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
@@ -66,7 +68,7 @@ public class RequisitionController {
     @PostMapping("/{id}/submit")
     @Operation(summary = "Submit a draft or returned requisition for approval")
     public ResponseEntity<ApiResponse<RequisitionResponse>> submit(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Requisition submitted for approval", requisitionService.submit(id, userId)));
@@ -75,7 +77,7 @@ public class RequisitionController {
     @PostMapping("/{id}/cancel")
     @Operation(summary = "Cancel an eligible requisition")
     public ResponseEntity<ApiResponse<RequisitionResponse>> cancel(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Requisition cancelled successfully", requisitionService.cancel(id, userId)));

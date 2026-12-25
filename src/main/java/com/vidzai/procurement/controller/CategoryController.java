@@ -1,6 +1,8 @@
 
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.CategoryRequest;
 import com.vidzai.procurement.entity.Category;
@@ -40,7 +42,7 @@ public class CategoryController {
     @PostMapping
     @Operation(summary = "Create a new category (ADMIN only)")
     public ResponseEntity<ApiResponse<Category>> create(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody CategoryRequest request) {
 
         Category created = service.create(request, userId);

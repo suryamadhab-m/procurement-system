@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.CreatePurchaseOrderRequest;
 import com.vidzai.procurement.dto.PurchaseOrderResponse;
@@ -32,7 +34,7 @@ public class PurchaseOrderController {
     @PostMapping
     @Operation(summary = "Create a purchase order from an APPROVED requisition (Procurement Officer, Admin)")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> create(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @Valid @RequestBody CreatePurchaseOrderRequest request) {
         PurchaseOrderResponse created = purchaseOrderService.create(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -42,7 +44,7 @@ public class PurchaseOrderController {
     @GetMapping
     @Operation(summary = "List purchase orders, newest first, optionally by status")
     public ResponseEntity<ApiResponse<List<PurchaseOrderResponse>>> getAll(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @RequestParam(name = "status", required = false) String status) {
         List<PurchaseOrderResponse> orders = purchaseOrderService.getAll(status, userId);
         return ResponseEntity.ok(ApiResponse.success(orders.size() + " purchase order(s) found", orders));
@@ -51,7 +53,7 @@ public class PurchaseOrderController {
     @GetMapping("/{id}")
     @Operation(summary = "Get a purchase order by ID")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> getById(
-            @RequestHeader("X-User-Id") Long userId,
+            @CurrentUser Long userId,
             @PathVariable("id") Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Purchase order found", purchaseOrderService.getById(id, userId)));

@@ -1,6 +1,6 @@
-
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.TestTokens;
 import com.vidzai.procurement.entity.Notification;
 import com.vidzai.procurement.entity.User;
 import com.vidzai.procurement.repository.NotificationRepository;
@@ -22,6 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 class NotificationControllerTest {
+
+    @Autowired
+    private TestTokens tokens;
 
     @Autowired
     private MockMvc mockMvc;
@@ -65,7 +68,7 @@ class NotificationControllerTest {
 
         // When / Then
         mockMvc.perform(get("/api/notifications/unread-count")
-                        .header("X-User-Id", userId))
+                        .header("Authorization", tokens.bearer(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.count").value(2));
@@ -83,7 +86,7 @@ class NotificationControllerTest {
 
         // When / Then
         mockMvc.perform(get("/api/notifications/unread-count")
-                        .header("X-User-Id", userId))
+                        .header("Authorization", tokens.bearer(userId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.count").value(0));

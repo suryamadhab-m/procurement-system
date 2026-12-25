@@ -1,5 +1,7 @@
 package com.vidzai.procurement.controller;
 
+import com.vidzai.procurement.security.CurrentUser;
+
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.CreateUserRequest;
 import com.vidzai.procurement.dto.UpdateRolesRequest;
@@ -41,7 +43,7 @@ public class UserController {
 
     @PostMapping("/admin/users")
     @Operation(summary = "Create a user (ADMIN only, send X-User-Id 5)")
-    public ResponseEntity<ApiResponse<UserResponse>> create(@RequestHeader("X-User-Id") Long userId,
+    public ResponseEntity<ApiResponse<UserResponse>> create(@CurrentUser Long userId,
                                                             @Valid @RequestBody CreateUserRequest request) {
         UserResponse created = userService.create(request, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -50,7 +52,7 @@ public class UserController {
 
     @PutMapping("/admin/users/{id}/roles")
     @Operation(summary = "Replace a user's roles (ADMIN only)")
-    public ResponseEntity<ApiResponse<UserResponse>> updateRoles(@RequestHeader("X-User-Id") Long userId,
+    public ResponseEntity<ApiResponse<UserResponse>> updateRoles(@CurrentUser Long userId,
                                                                  @PathVariable("id") Long id,
                                                                  @Valid @RequestBody UpdateRolesRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Roles updated successfully",
