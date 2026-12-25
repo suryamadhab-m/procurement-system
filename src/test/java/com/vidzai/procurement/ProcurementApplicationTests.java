@@ -33,7 +33,7 @@ class ProcurementApplicationTests {
 
     @Test
     void seedDataIsLoadedThroughHibernate() {
-        assertThat(roleRepository.count()).isEqualTo(5);
+        assertThat(roleRepository.count()).isEqualTo(6);       // 5 staff roles + SUPPLIER (Milestone 4)
         assertThat(departmentRepository.count()).isEqualTo(5);
     }
 }

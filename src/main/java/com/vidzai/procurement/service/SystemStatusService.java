@@ -11,16 +11,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Proves the Milestone 1 environment works: database is reachable and every
+ * Proves the environment works: database is reachable and every
  * table from schema.sql exists. Used by GET /api/system/status.
  */
 @Service
 public class SystemStatusService {
 
-    /** All 19 tables defined in schema.sql. */
+    /** All 22 tables defined in schema.sql (19 + 3 added in Milestone 4). */
     public static final List<String> EXPECTED_TABLES = List.of(
             "roles", "departments", "users", "user_roles",
             "categories", "suppliers", "supplier_categories",
+            "supplier_products", "supplier_users", "otp_codes",
             "approval_rules", "budgets", "purchase_requisitions", "requisition_items", "approval_steps",
             "purchase_orders", "po_items", "po_status_history", "supplier_performance",
             "audit_logs", "notifications",
@@ -37,7 +38,7 @@ public class SystemStatusService {
     public Map<String, Object> getStatus() {
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("application", "Enterprise Procurement System");
-        status.put("version", "0.1.0");
+        status.put("version", "1.0.0");
 
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData meta = connection.getMetaData();
