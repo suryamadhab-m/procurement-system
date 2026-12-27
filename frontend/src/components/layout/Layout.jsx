@@ -11,6 +11,7 @@ import { hasAnyRole, roleLabel } from "../../lib/roles";
 import { UserContext } from "./userContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import UserSwitcher from "./UserSwitcher";
 import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
 
@@ -61,6 +62,39 @@ export default function Layout() {
       <div className="mx-auto max-w-3xl p-10">
         <Skeleton rows={6} />
       </div>
+    );
+  }
+
+  const isSupplier = hasAnyRole(user, ["SUPPLIER"]);
+  const inSupplierPortal = pathname.startsWith("/supplier/");
+  if (isSupplier && !inSupplierPortal) {
+    return <Navigate to="/supplier/orders" replace />;
+  }
+  if (!isSupplier && inSupplierPortal) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (isSupplier) {
+    return (
+      <UserContext.Provider value={user}>
+        <div className="min-h-screen bg-sand">
+          <header className="flex items-center justify-between border-b border-line bg-white px-6 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-amber font-display font-bold text-ink">
+                EP
+              </div>
+              <div>
+                <div className="font-display text-base font-semibold text-ink">Supplier portal</div>
+                <div className="text-xs text-muted">Enterprise Procurement System</div>
+              </div>
+            </div>
+            <UserSwitcher user={user} />
+          </header>
+          <main className="mx-auto max-w-7xl px-6 py-8">
+            <Outlet />
+          </main>
+        </div>
+      </UserContext.Provider>
     );
   }
 

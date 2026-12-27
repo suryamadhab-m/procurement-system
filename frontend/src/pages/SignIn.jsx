@@ -7,13 +7,41 @@ import api, {
   unwrap,
 } from "../api/client";
 
+const DEMO_PASSWORD = "Demo@123";
+const DEMO_ACCOUNTS = [
+  { name: "Rahul Sharma", email: "rahul.sharma@demo.local", role: "Employee" },
+  { name: "Anita Rao", email: "anita.rao@demo.local", role: "Manager" },
+  { name: "Vikram Das", email: "vikram.das@demo.local", role: "Procurement Officer" },
+  { name: "Neha Gupta", email: "neha.gupta@demo.local", role: "Finance" },
+  { name: "System Admin", email: "admin@demo.local", role: "Admin" },
+  { name: "Apex IT Solutions", email: "sales@apexit.demo.local", role: "Supplier" },
+  { name: "Kalinga Office Mart", email: "orders@kalingaoffice.demo.local", role: "Supplier" },
+  { name: "Zenith Electronics", email: "sales@zenith.demo.local", role: "Supplier" },
+];
+
 export default function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [challengeId, setChallengeId] = useState("");
+  const [step, setStep] = useState("password");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const signedIn = Boolean(getAuthToken());
+
+  const completeSignIn = (session) => {
+    if (!session?.token) {
+      setError("The server did not return an authentication token.");
+      return;
+    }
+
+    setAuthToken(session.token);
+    const destination = session.user?.roles?.includes("SUPPLIER")
+      ? "/supplier/orders"
+      : "/dashboard";
+    navigate(destination, { replace: true });
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -26,17 +54,54 @@ export default function SignIn() {
         password,
       });
       const session = unwrap(response);
-      if (!session?.token) {
-        setError("The server did not return an authentication token.");
+      if (session?.otpRequired) {
+        if (!session.challengeId) {
+          setError("The server did not return an OTP challenge.");
+          return;
+        }
+        setChallengeId(session.challengeId);
+        setOtpCode("");
+        setPassword("");
+        setStep("otp");
         return;
       }
-      setAuthToken(session.token);
-      navigate("/dashboard", { replace: true });
+      completeSignIn(session);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleVerifyOtp = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await api.post("/auth/verify-otp", {
+        challengeId,
+        code: otpCode,
+      });
+      completeSignIn(unwrap(response));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const selectDemoAccount = (accountEmail) => {
+    setEmail(accountEmail);
+    setPassword(DEMO_PASSWORD);
+    setError("");
+  };
+
+  const restartSignIn = () => {
+    setStep("password");
+    setChallengeId("");
+    setOtpCode("");
+    setError("");
   };
 
   if (signedIn) return <Navigate to="/dashboard" replace />;
@@ -89,62 +154,139 @@ export default function SignIn() {
       {/* Right: email and password form */}
       <main className="flex flex-1 items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md">
-          <h2 className="m-0 font-display text-3xl font-bold text-ink">Sign in</h2>
+          <h2 className="m-0 font-display text-3xl font-bold text-ink">
+            {step === "otp" ? "Check your email" : "Sign in"}
+          </h2>
           <p className="mt-2 text-sm text-muted">
-            Sign in with your procurement account.
+            {step === "otp"
+              ? `Enter the 6-digit sign-in code sent to ${email}.`
+              : "Sign in with your procurement account."}
           </p>
 
-          <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-text">
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-text">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
-              />
-            </div>
-
-            {error && (
-              <div role="alert" className="rounded-xl border border-[#F2C7BD] bg-[#FBEDE9] p-4 text-sm text-danger">
-                {error}
+          {step === "otp" ? (
+            <form className="mt-8 space-y-5" onSubmit={handleVerifyOtp}>
+              <div>
+                <label htmlFor="otp-code" className="mb-2 block text-sm font-medium text-text">
+                  6-digit code
+                </label>
+                <input
+                  id="otp-code"
+                  name="otpCode"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-center font-mono text-lg tracking-[0.4em] text-text outline-none focus:border-amber"
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-12 w-full cursor-pointer rounded-[10px] bg-ink px-5 font-semibold text-white transition-colors hover:bg-[#1C2A40] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
+              {error && (
+                <div role="alert" className="rounded-xl border border-[#F2C7BD] bg-[#FBEDE9] p-4 text-sm text-danger">
+                  {error}
+                </div>
+              )}
 
-          <p className="mt-6 text-xs text-muted">
-            Demo accounts use the password <span className="font-semibold">Demo@123</span>.
-          </p>
+              <button
+                type="submit"
+                disabled={submitting || otpCode.length !== 6}
+                className="h-12 w-full cursor-pointer rounded-[10px] bg-ink px-5 font-semibold text-white transition-colors hover:bg-[#1C2A40] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Verifying…" : "Verify code"}
+              </button>
+              <button
+                type="button"
+                onClick={restartSignIn}
+                className="w-full cursor-pointer text-sm font-semibold text-muted hover:text-ink"
+              >
+                Use a different account
+              </button>
+            </form>
+          ) : (
+            <>
+              <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                <div>
+                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-text">
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="password" className="mb-2 block text-sm font-medium text-text">
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
+                  />
+                </div>
+
+                {error && (
+                  <div role="alert" className="rounded-xl border border-[#F2C7BD] bg-[#FBEDE9] p-4 text-sm text-danger">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-12 w-full cursor-pointer rounded-[10px] bg-ink px-5 font-semibold text-white transition-colors hover:bg-[#1C2A40] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submitting ? "Signing in…" : "Sign in"}
+                </button>
+              </form>
+
+              <details className="mt-6 rounded-xl border border-line bg-white p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">
+                  Demo accounts
+                </summary>
+                <p className="mb-3 mt-2 text-xs text-muted">
+                  Select an account to fill its email. All use {DEMO_PASSWORD}.
+                </p>
+                <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+                  {DEMO_ACCOUNTS.map((account) => (
+                    <li key={account.email}>
+                      <button
+                        type="button"
+                        onClick={() => selectDemoAccount(account.email)}
+                        className="w-full cursor-pointer rounded-lg border border-line-soft px-3 py-2 text-left hover:border-amber"
+                      >
+                        <span className="block text-xs font-semibold text-text">
+                          {account.name} · {account.role}
+                        </span>
+                        <span className="mt-1 block break-all text-[11px] text-muted">
+                          {account.email}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+
+              <p className="mt-4 text-xs text-muted">
+                Demo accounts use the password <span className="font-semibold">{DEMO_PASSWORD}</span>.
+              </p>
+            </>
+          )}
         </div>
       </main>
     </div>
