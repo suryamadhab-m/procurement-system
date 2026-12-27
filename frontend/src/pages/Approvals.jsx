@@ -44,7 +44,7 @@ export default function Approvals() {
   useEffect(() => {
     if (!me) return;
     setLoading(true);
-    listPendingApprovals(me.id)
+    listPendingApprovals()
       .then((data) => setRows(data ?? []))
       .catch((err) => showToast(errorMessage(err), "error"))
       .finally(() => setLoading(false));
@@ -76,15 +76,15 @@ export default function Approvals() {
     try {
       let result;
       if (type === "approve") {
-        result = await approveStep(me.id, stepId, comments.trim() || undefined);
+        result = await approveStep(stepId, comments.trim() || undefined);
       } else if (type === "reject") {
-        result = await rejectStep(me.id, stepId, comments.trim());
+        result = await rejectStep(stepId, comments.trim());
       } else {
-        result = await returnStep(me.id, stepId, comments.trim());
+        result = await returnStep(stepId, comments.trim());
       }
       showToast(`Requisition ${result.prNumber} ${ACTION_LABEL[type]}`, "success");
       setDecision(null);
-      listPendingApprovals(me.id)
+      listPendingApprovals()
         .then((data) => setRows(data ?? []))
         .catch((err) => showToast(errorMessage(err), "error"));
     } catch (err) {
@@ -224,7 +224,7 @@ export default function Approvals() {
           <Button
             variant="secondary"
             onClick={() =>
-              listPendingApprovals(me.id).then((data) => setRows(data ?? []))
+              listPendingApprovals().then((data) => setRows(data ?? []))
             }
           >
             Refresh

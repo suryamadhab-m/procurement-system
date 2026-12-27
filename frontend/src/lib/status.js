@@ -16,6 +16,8 @@ const STATUSES = {
   CREATED: ["Created", "#E3E8F0", "#26385A"],
   SENT: ["Sent", "#E3E8F0", "#26385A"],
   CONFIRMED: ["Confirmed", "#E3E8F0", "#26385A"],
+  PROCESSING: ["Processing", "#FCEFD9", "#8A5410"],
+  DISPATCHED: ["Dispatched", "#E3E8F0", "#26385A"],
   PARTIALLY_DELIVERED: ["Partially delivered", "#FCEFD9", "#8A5410"],
   DELIVERED: ["Delivered", "#DCEFE3", "#14532D"],
   CLOSED: ["Closed", "#E5E7EB", "#1F2937"],
