@@ -1,4 +1,3 @@
-
 package com.vidzai.procurement.service;
 
 import com.vidzai.procurement.dto.PoTimelineResponse;
@@ -8,6 +7,7 @@ import com.vidzai.procurement.entity.PoStatus;
 import com.vidzai.procurement.entity.PoStatusHistory;
 import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.entity.RequisitionStatus;
+import com.vidzai.procurement.event.PoSentEvent;
 import com.vidzai.procurement.exception.BadRequestException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
@@ -15,6 +15,8 @@ import com.vidzai.procurement.repository.PoStatusHistoryRepository;
 import com.vidzai.procurement.repository.PurchaseOrderRepository;
 import com.vidzai.procurement.repository.SupplierUserRepository;
 import com.vidzai.procurement.repository.PurchaseRequisitionRepository;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,7 @@ public class PurchaseOrderLifecycleService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final SupplierUserRepository supplierUserRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PurchaseOrderLifecycleService(
             PurchaseOrderRepository purchaseOrderRepository,
@@ -43,7 +46,8 @@ public class PurchaseOrderLifecycleService {
             PoStatusHistoryRepository poStatusHistoryRepository,
             NotificationService notificationService,
             AuditLogService auditLogService,
-            SupplierUserRepository supplierUserRepository) {
+            SupplierUserRepository supplierUserRepository,
+            ApplicationEventPublisher eventPublisher) {
 
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.requisitionRepository = requisitionRepository;
@@ -54,6 +58,7 @@ public class PurchaseOrderLifecycleService {
         this.auditLogService = auditLogService;
         this.poStatusHistoryRepository = poStatusHistoryRepository;
         this.supplierUserRepository = supplierUserRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     // 1. Send PO: CREATED -> SENT
@@ -76,6 +81,9 @@ public class PurchaseOrderLifecycleService {
         notifyRequester(po, "PO_SENT",
                 "Purchase order sent",
                 "Your purchase order " + po.getPoNumber() + " has been sent.");
+
+        // Publish event for supplier email and portal notification.
+        eventPublisher.publishEvent(new PoSentEvent(po.getId()));
 
         return PurchaseOrderResponse.from(po);
     }
@@ -195,7 +203,6 @@ public class PurchaseOrderLifecycleService {
         poHistoryService.record(
                 po, oldStatus, PoStatus.CANCELLED, userId, remarks);
 
-        // Return the requisition to APPROVED.
         var requisition = po.getRequisition();
         requisition.setStatus(RequisitionStatus.APPROVED);
 
@@ -325,7 +332,7 @@ public class PurchaseOrderLifecycleService {
 
         if (po.getStatus() != PoStatus.CONFIRMED
                 && po.getStatus() != PoStatus.DISPATCHED
-                && po.getStatus() != PoStatus.PARTIALLY_DELIVERED)  {
+                && po.getStatus() != PoStatus.PARTIALLY_DELIVERED) {
 
             throw new InvalidRequestStateException(
                     "Goods can only be received for CONFIRMED, DISPATCHED or PARTIALLY_DELIVERED orders");
@@ -463,4 +470,3 @@ public class PurchaseOrderLifecycleService {
         return message;
     }
 }
-
