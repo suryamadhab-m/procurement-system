@@ -1,22 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, LogOut } from "lucide-react";
-import api, { unwrap } from "../../api/client";
-import { roleLabel, sortByRole } from "../../lib/roles";
+import { ChevronDown, LogOut } from "lucide-react";
+import { clearAuthToken } from "../../api/client";
+import { roleLabel } from "../../lib/roles";
 import Avatar from "../ui/Avatar";
 
 export default function UserSwitcher({ user }) {
   const [open, setOpen] = useState(false);
-  const [users, setUsers] = useState([]);
   const boxRef = useRef(null);
-
-  // Load the user list the first time the menu opens
-  useEffect(() => {
-    if (!open || users.length) return;
-    api
-      .get("/users")
-      .then((res) => setUsers(sortByRole(unwrap(res).filter((u) => u.isActive))))
-      .catch(() => setUsers([]));
-  }, [open, users.length]);
 
   // Close on a click outside the menu or on Esc
   useEffect(() => {
@@ -33,14 +23,8 @@ export default function UserSwitcher({ user }) {
     };
   }, [open]);
 
-  // A full reload, so every page loads fresh data for the new user
-  const switchTo = (id) => {
-    localStorage.setItem("userId", String(id));
-    window.location.assign("/dashboard");
-  };
-
   const signOut = () => {
-    localStorage.removeItem("userId");
+    clearAuthToken();
     window.location.assign("/sign-in");
   };
 
@@ -67,25 +51,11 @@ export default function UserSwitcher({ user }) {
           className="fade-up absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-line bg-white p-2 shadow-xl"
         >
           <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">
-            Switch demo user
+            Account
           </div>
-          {users.length === 0 && <div className="px-3 py-3 text-sm text-muted">Loading users…</div>}
-          {users.map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              role="menuitem"
-              onClick={() => switchTo(u.id)}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2 text-left hover:bg-sand"
-            >
-              <Avatar name={u.fullName} size={30} round />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-text">{u.fullName}</span>
-                <span className="block text-xs text-muted">{roleLabel(u)}</span>
-              </span>
-              {u.id === user.id && <Check size={16} className="text-success" aria-label="Current user" />}
-            </button>
-          ))}
+          <div className="px-3 py-2 text-sm text-muted">
+            Signed in as {user.email}
+          </div>
           <div className="my-1 border-t border-line-soft" />
           <button
             type="button"

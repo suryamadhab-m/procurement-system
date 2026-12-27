@@ -41,7 +41,7 @@ Prompt terminal or run once:
 
 ```text
 frontend/src
-├── api/                  client.js (axios, X-User-Id header, errorMessage, unwrap),
+├── api/                  client.js (axios, JWT bearer token, errorMessage, unwrap),
 │                         requisitions.js, approvals.js
 ├── lib/                  format.js (₹ and dates), status.js (badge colours),
 │                         roles.js, nav.js (sidebar links and role rules)
@@ -57,15 +57,15 @@ frontend/src
 
 ## Sign-in and the acting user
 
-Milestone 3 has no passwords yet. `SignIn.jsx` loads `GET /api/users` and shows
-one card per active demo user. Clicking a card saves the user's id in
-`localStorage` (`userId`), and the axios client sends it on every call as
-`X-User-Id`. The `UserSwitcher` at the top right changes user or signs out.
-Milestone 4 replaces this with email and password (JWT).
+Milestone 3 originally used demo-user cards and the `X-User-Id` header. The
+current Milestone 4 sign-in page sends email and password to
+`POST /api/auth/login`, stores the returned JWT, and sends it as
+`Authorization: Bearer <token>` on API calls. The top-right account menu signs
+out by clearing the token.
 
-`Layout.jsx` loads the signed-in user (`GET /api/users/{id}`) and shares it
-through `useCurrentUser()`. If the saved user no longer exists it returns to
-sign-in; if the server is down it shows "Can't reach the server".
+`Layout.jsx` loads the signed-in user from `GET /api/auth/me` and shares it
+through `useCurrentUser()`. An expired or invalid token returns the user to
+sign-in; if the server is unavailable it shows "Can't reach the server".
 
 ## Pages and roles
 

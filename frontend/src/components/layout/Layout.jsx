@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import api, { errorMessage, unwrap } from "../../api/client";
+import api, {
+  clearAuthToken,
+  errorMessage,
+  getAuthToken,
+  unwrap,
+} from "../../api/client";
 import { navItemFor } from "../../lib/nav";
 import { hasAnyRole, roleLabel } from "../../lib/roles";
 import { UserContext } from "./userContext";
@@ -10,29 +15,28 @@ import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
 
 export default function Layout() {
-  const userId = localStorage.getItem("userId");
+  const token = getAuthToken();
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const { pathname } = useLocation();
 
   useEffect(() => {
-    if (!userId) return;
+    if (!token) return;
     api
-      .get(`/users/${userId}`)
+      .get("/auth/me")
       .then((res) => setUser(unwrap(res)))
       .catch((err) => {
-        if ([400, 404].includes(err.response?.status)) {
-          // The saved user no longer exists (for example after a database reset): pick again
-          localStorage.removeItem("userId");
+        if (err.response?.status === 401) {
+          clearAuthToken();
           setSignedOut(true);
         } else {
           setError(errorMessage(err));
         }
       });
-  }, [userId]);
+  }, [token]);
 
-  if (!userId || signedOut) return <Navigate to="/sign-in" replace />;
+  if (!token || signedOut) return <Navigate to="/sign-in" replace />;
 
   if (error) {
     return (
@@ -75,7 +79,7 @@ export default function Layout() {
             ) : (
               <EmptyState
                 title="You don't have access to this page"
-                text={`${roleLabel(user)} users can't open ${section.label}. Use the menu at the top right to switch to another demo user.`}
+                text={`${roleLabel(user)} users can't open ${section.label}. Sign out and use an account with access.`}
               />
             )}
           </div>

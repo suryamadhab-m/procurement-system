@@ -68,4 +68,4 @@ One command starts the whole system: MySQL, a test mail inbox (Mailpit), the Spr
 | `port is already allocated` | Something already uses 8080, 3000 or 8025: stop the IntelliJ app, `npm run dev` or `docker stop mailpit` |
 | Backend keeps restarting / `Access denied` | `DB_PASSWORD` changed after the first run. Run `docker compose down -v` and start again |
 | `WeakKeyException` | `JWT_SECRET` is shorter than 32 characters |
-| Frontend shows "Please sign in" | Expected until the sign-in page is merged; use Swagger meanwhile |
+| Frontend returns to sign-in | Sign in again; protected requests need a valid JWT |

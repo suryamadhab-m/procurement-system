@@ -1,34 +1,45 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import api, { errorMessage, unwrap } from "../api/client";
-import { ROLE_HINTS, roleLabel, sortByRole } from "../lib/roles";
-import Avatar from "../components/ui/Avatar";
-import Skeleton from "../components/ui/Skeleton";
+import api, {
+  errorMessage,
+  getAuthToken,
+  setAuthToken,
+  unwrap,
+} from "../api/client";
 
-// Milestone 3: pick a demo user. Milestone 4 replaces this with email + password (JWT).
 export default function SignIn() {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
-  const signedIn = Boolean(localStorage.getItem("userId"));
+  const signedIn = Boolean(getAuthToken());
 
-  useEffect(() => {
-    if (signedIn) return;
-    api
-      .get("/users")
-      .then((res) => setUsers(sortByRole(unwrap(res).filter((u) => u.isActive))))
-      .catch((err) => setError(errorMessage(err)))
-      .finally(() => setLoading(false));
-  }, [signedIn]);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await api.post("/auth/login", {
+        email: email.trim(),
+        password,
+      });
+      const session = unwrap(response);
+      if (!session?.token) {
+        setError("The server did not return an authentication token.");
+        return;
+      }
+      setAuthToken(session.token);
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (signedIn) return <Navigate to="/dashboard" replace />;
-
-  const signInAs = (user) => {
-    localStorage.setItem("userId", String(user.id));
-    navigate("/dashboard");
-  };
 
   return (
     <div className="flex min-h-screen">
@@ -72,56 +83,67 @@ export default function SignIn() {
           </svg>
         </div>
 
-        <p className="m-0 text-xs text-[#9AA6B8]">Demo data only · Milestone 3</p>
+        <p className="m-0 text-xs text-[#9AA6B8]">Demo data only · Milestone 4</p>
       </aside>
 
-      {/* Right: demo user cards */}
+      {/* Right: email and password form */}
       <main className="flex flex-1 items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-2xl">
+        <div className="w-full max-w-md">
           <h2 className="m-0 font-display text-3xl font-bold text-ink">Sign in</h2>
           <p className="mt-2 text-sm text-muted">
-            Choose a demo user. Each one sees the screens their role allows.
+            Sign in with your procurement account.
           </p>
 
-          <div className="mt-8">
-            {loading && <Skeleton rows={5} />}
+          <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+            <div>
+              <label htmlFor="email" className="mb-2 block text-sm font-medium text-text">
+                Email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-2 block text-sm font-medium text-text">
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="h-12 w-full rounded-[10px] border border-line bg-white px-4 text-sm text-text outline-none focus:border-amber"
+              />
+            </div>
 
             {error && (
-              <div className="rounded-xl border border-[#F2C7BD] bg-[#FBEDE9] p-4 text-sm text-danger">
-                Could not load the demo users: {error}. Is the backend running on port 8080?
+              <div role="alert" className="rounded-xl border border-[#F2C7BD] bg-[#FBEDE9] p-4 text-sm text-danger">
+                {error}
               </div>
             )}
 
-            {!loading && !error && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {users.map((u, i) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => signInAs(u)}
-                    className="lift fade-up group flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-white p-4 text-left hover:border-amber"
-                    style={{ animationDelay: `${i * 60}ms` }}
-                  >
-                    <Avatar name={u.fullName} size={44} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-text">{u.fullName}</span>
-                      <span className="block text-xs font-semibold uppercase tracking-wider text-amber-dark">
-                        {roleLabel(u)}
-                      </span>
-                      <span className="mt-1 block text-xs text-muted">{ROLE_HINTS[u.roles?.[0]]}</span>
-                      <span className="mt-1 block text-xs text-muted">
-                        {u.department} · {u.employeeCode}
-                      </span>
-                    </span>
-                    <ArrowRight size={18} className="text-muted transition-transform group-hover:translate-x-1 group-hover:text-ink" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="h-12 w-full cursor-pointer rounded-[10px] bg-ink px-5 font-semibold text-white transition-colors hover:bg-[#1C2A40] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
 
-          <p className="mt-8 text-xs text-muted">
-            Milestone 4 replaces these cards with email and password sign-in.
+          <p className="mt-6 text-xs text-muted">
+            Demo accounts use the password <span className="font-semibold">Demo@123</span>.
           </p>
         </div>
       </main>
