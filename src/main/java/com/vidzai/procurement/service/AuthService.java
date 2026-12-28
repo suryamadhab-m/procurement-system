@@ -104,7 +104,11 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Wrong or expired code"));
         OtpCode otp = otpService.latestOpen(user, OtpPurpose.RESET)
                 .orElseThrow(() -> new UnauthorizedException("Wrong or expired code"));
-        otpService.verify(otp, request.code());
+        try {
+            otpService.verify(otp, request.code());
+        } catch (UnauthorizedException ex) {
+            throw new UnauthorizedException("Wrong or expired code");
+        }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         auditLogService.log("USER", user.getId(), "PASSWORD_RESET", user.getId(), "Reset with OTP");
     }

@@ -3,8 +3,10 @@ package com.vidzai.procurement;
 import com.vidzai.procurement.entity.Supplier;
 import com.vidzai.procurement.entity.SupplierUser;
 import com.vidzai.procurement.exception.ForbiddenActionException;
+import com.vidzai.procurement.exception.ResourceNotFoundException;
 import com.vidzai.procurement.repository.PurchaseOrderRepository;
 import com.vidzai.procurement.repository.SupplierUserRepository;
+import com.vidzai.procurement.service.PurchaseOrderLifecycleService;
 import com.vidzai.procurement.service.SupplierOrdersService;
 import com.vidzai.procurement.service.UserAccessService;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ class SupplierOrdersServiceTest {
     @Mock PurchaseOrderRepository purchaseOrderRepository;
     @Mock SupplierUserRepository supplierUserRepository;
     @Mock UserAccessService userAccessService;
+    @Mock PurchaseOrderLifecycleService lifecycleService;
     @InjectMocks SupplierOrdersService supplierOrdersService;
 
     @Test
@@ -59,5 +62,24 @@ class SupplierOrdersServiceTest {
         assertThrows(ForbiddenActionException.class, () -> supplierOrdersService.getOrders(userId));
 
         verifyNoInteractions(supplierUserRepository, purchaseOrderRepository);
+    }
+
+    @Test
+    void doesNotRevealAnotherSuppliersOrder() {
+        Long userId = 12L;
+        Long supplierId = 31L;
+        Long orderId = 91L;
+        Supplier supplier = new Supplier();
+        supplier.setId(supplierId);
+        SupplierUser supplierUser = new SupplierUser();
+        supplierUser.setSupplier(supplier);
+        when(supplierUserRepository.findByUserId(userId)).thenReturn(Optional.of(supplierUser));
+        when(purchaseOrderRepository.findByIdAndSupplier_Id(orderId, supplierId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> supplierOrdersService.getOrder(userId, orderId));
+
+        verifyNoInteractions(lifecycleService);
     }
 }

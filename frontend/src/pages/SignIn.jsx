@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import api, {
   errorMessage,
   getAuthToken,
@@ -25,10 +25,29 @@ export default function SignIn() {
   const [otpCode, setOtpCode] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [step, setStep] = useState("password");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0);
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [otpTimeLeft, setOtpTimeLeft] = useState(0);
+  const [resendTimeLeft, setResendTimeLeft] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const signedIn = Boolean(getAuthToken());
+
+  useEffect(() => {
+    if (step !== "otp") return undefined;
+
+    const updateTimers = () => {
+      const now = Date.now();
+      setOtpTimeLeft(Math.max(0, Math.ceil((otpExpiresAt - now) / 1000)));
+      setResendTimeLeft(Math.max(0, Math.ceil((resendAvailableAt - now) / 1000)));
+    };
+
+    updateTimers();
+    const timer = window.setInterval(updateTimers, 1000);
+    return () => window.clearInterval(timer);
+  }, [step, otpExpiresAt, resendAvailableAt]);
 
   const completeSignIn = (session) => {
     if (!session?.token) {
@@ -60,12 +79,35 @@ export default function SignIn() {
           return;
         }
         setChallengeId(session.challengeId);
+        setMaskedEmail(session.maskedEmail || email.trim());
+        const now = Date.now();
+        setOtpExpiresAt(now + (session.expiresInSeconds || 300) * 1000);
+        setResendAvailableAt(now + 30_000);
         setOtpCode("");
         setPassword("");
         setStep("otp");
         return;
       }
       completeSignIn(session);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await api.post("/auth/resend-otp", { challengeId });
+      const session = unwrap(response);
+      const now = Date.now();
+      setMaskedEmail(session.maskedEmail || maskedEmail);
+      setOtpExpiresAt(now + (session.expiresInSeconds || 300) * 1000);
+      setResendAvailableAt(now + 30_000);
+      setOtpCode("");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -101,10 +143,15 @@ export default function SignIn() {
     setStep("password");
     setChallengeId("");
     setOtpCode("");
+    setOtpExpiresAt(0);
+    setResendAvailableAt(0);
     setError("");
   };
 
   if (signedIn) return <Navigate to="/dashboard" replace />;
+
+  const formatCountdown = (seconds) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   return (
     <div className="flex min-h-screen">
@@ -159,12 +206,15 @@ export default function SignIn() {
           </h2>
           <p className="mt-2 text-sm text-muted">
             {step === "otp"
-              ? `Enter the 6-digit sign-in code sent to ${email}.`
+              ? `Enter the 6-digit sign-in code sent to ${maskedEmail}.`
               : "Sign in with your procurement account."}
           </p>
 
           {step === "otp" ? (
             <form className="mt-8 space-y-5" onSubmit={handleVerifyOtp}>
+              <p className="text-sm text-muted">
+                Code expires in <strong className="text-text">{formatCountdown(otpTimeLeft)}</strong>
+              </p>
               <div>
                 <label htmlFor="otp-code" className="mb-2 block text-sm font-medium text-text">
                   6-digit code
@@ -192,10 +242,20 @@ export default function SignIn() {
 
               <button
                 type="submit"
-                disabled={submitting || otpCode.length !== 6}
+                disabled={submitting || otpCode.length !== 6 || otpTimeLeft === 0}
                 className="h-12 w-full cursor-pointer rounded-[10px] bg-ink px-5 font-semibold text-white transition-colors hover:bg-[#1C2A40] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Verifying…" : "Verify code"}
+              </button>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={submitting || resendTimeLeft > 0}
+                className="w-full cursor-pointer text-sm font-semibold text-ink hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+              >
+                {resendTimeLeft > 0
+                  ? `Resend code in ${formatCountdown(resendTimeLeft)}`
+                  : "Resend code"}
               </button>
               <button
                 type="button"
@@ -254,6 +314,12 @@ export default function SignIn() {
                   {submitting ? "Signing in…" : "Sign in"}
                 </button>
               </form>
+
+              <p className="mt-4 text-right text-sm">
+                <Link className="font-semibold text-ink underline" to="/forgot-password">
+                  Forgot password?
+                </Link>
+              </p>
 
               <details className="mt-6 rounded-xl border border-line bg-white p-4">
                 <summary className="cursor-pointer text-sm font-semibold text-ink">

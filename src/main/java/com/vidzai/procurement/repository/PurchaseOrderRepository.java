@@ -20,6 +20,9 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     @EntityGraph(attributePaths = {"requisition", "supplier", "createdBy", "items"})
     List<PurchaseOrder> findBySupplier_IdOrderByCreatedAtDesc(Long supplierId);
 
+    @EntityGraph(attributePaths = {"requisition", "supplier", "createdBy", "items"})
+    Optional<PurchaseOrder> findByIdAndSupplier_Id(Long id, Long supplierId);
+
     List<PurchaseOrder> findByStatusOrderByCreatedAtDesc(PoStatus status);
 
     /** Used to build the next number, e.g. PO-2026-00007. */
