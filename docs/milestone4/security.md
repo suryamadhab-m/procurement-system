@@ -89,7 +89,7 @@ If a secret is ever pushed: change it immediately (a new `JWT_SECRET` makes ever
 
 ## Tests
 
-- '`AuthControllerTest`: right password gives a token; wrong password gives 401; no token or a forged token gives 401.
+- `AuthControllerTest`: right password gives a token; wrong password gives 401; no token or a forged token gives 401.
 - All controller tests sign in with real tokens through the `TestTokens` helper (`tokens.bearer(userId)`).
 - `Milestone4SchemaTest`: supplier logins exist, are linked to their supplier and have the demo password.
 
