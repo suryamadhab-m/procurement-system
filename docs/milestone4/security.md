@@ -89,16 +89,21 @@ If a secret is ever pushed: change it immediately (a new `JWT_SECRET` makes ever
 
 ## Tests
 
-- AuthControllerTest: right password gives a token; wrong password gives 401; no token or a forged token gives 401.
-- All controller tests sign in with real tokens through the TestTokens helper (tokens.bearer(userId)).
-- Milestone4SchemaTest: supplier logins exist, are linked to their supplier and have the demo password.
+- '`AuthControllerTest`: right password gives a token; wrong password gives 401; no token or a forged token gives 401.
+- All controller tests sign in with real tokens through the `TestTokens` helper (`tokens.bearer(userId)`).
+- `Milestone4SchemaTest`: supplier logins exist, are linked to their supplier and have the demo password.
 
-## Email OTP and password reset
-- OTP_ENABLED controls OTP for sign-in (enabled by default). With OTP enabled, login sends a six-digit email code and returns a challenge ID; the frontend verifies it at POST /api/auth/verify-otp and can request a resend at POST /api/auth/resend-otp.
-- The server enforces the five-minute lifetime, five-attempt limit and 30-second resend cooldown. The UI countdown is informational.
-- /forgot-password sends a reset code through POST /api/auth/forgot-password and sets the new password through POST /api/auth/reset-password. Unknown email addresses get the same response as known addresses.
+## Optional email OTP
 
-OTP codes are stored as BCrypt hashes and can only be used once.
+- The frontend supports an optional OTP step when login returns
+  `otpRequired: true` and a `challengeId`. It sends the 6-digit code and
+  challenge ID to `POST /api/auth/verify-otp`.
+- Keep OTP disabled until the backend verification endpoint and email delivery
+  flow are available. The current login endpoint continues to issue a JWT
+  directly when OTP is disabled.
+
+The backend must enforce the OTP lifetime, attempt limit and resend cooldown;
+the screen does not replace those checks.
 
 ## Remaining Milestone 4 work
 
