@@ -1,0 +1,268 @@
+
+{
+  "info": {
+    "_postman_id": "m4-procurement-collection",
+    "name": "Procurement System - Milestone 4",
+    "description": "End-to-end API testing for Milestone 4: authentication, OTP, requisitions, automatic purchase orders, supplier portal, email notifications, live dashboard and security.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "activeToken",
+      "value": ""
+    },
+    {
+      "key": "activeEmail",
+      "value": "rahul.sharma@demo.local"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Authentication and OTP",
+      "item": [
+        {
+          "name": "01 - Login - Request OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{activeEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login request accepted', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "const data = json.data || json;",
+                  "pm.test('OTP challenge returned', function () {",
+                  "    pm.expect(data.challengeId).to.exist;",
+                  "});",
+                  "if (data.challengeId) {",
+                  "    pm.environment.set('challengeId', data.challengeId);",
+                  "}",
+                  "if (data.otpRequired === false && data.token) {",
+                  "    pm.environment.set('activeToken', data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Verify OTP - Complete Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "verify-otp"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OTP verification successful', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "const data = json.data || json;",
+                  "pm.test('JWT token returned', function () {",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (data.token) {",
+                  "    pm.environment.set('activeToken', data.token);",
+                  "    const email = pm.environment.get('activeEmail');",
+                  "    const tokenKey = {",
+                  "        'rahul.sharma@demo.local': 'rahulToken',",
+                  "        'anita.rao@demo.local': 'anitaToken',",
+                  "        'vikram.das@demo.local': 'vikramToken',",
+                  "        'neha.gupta@demo.local': 'nehaToken',",
+                  "        'admin@demo.local': 'adminToken',",
+                  "        'sales@apexit.demo.local': 'apexToken',",
+                  "        'sales@zenith.demo.local': 'zenithToken'",
+                  "    }[email];",
+                  "    if (tokenKey) pm.environment.set(tokenKey, data.token);",
+                  "}",
+                  "pm.environment.unset('otpCode');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Resend OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "resend-otp"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OTP resend request accepted', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "const data = json.data || json;",
+                  "if (data.challengeId) {",
+                  "    pm.environment.set('challengeId', data.challengeId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Forgot Password - Request Reset OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{activeEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "forgot-password"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Forgot-password response is successful', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{activeEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "reset-password"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Password reset successful', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{activeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Current-user endpoint returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "const data = json.data || json;",
+                  "pm.test('User details returned', function () {",
+                  "    pm.expect(data.email).to.exist;",
+                  "    pm.expect(data.roles).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
