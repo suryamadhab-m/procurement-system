@@ -84,9 +84,9 @@ function StatCard({ title, value, icon: Icon, hint, money = false, suffix = "" }
   return (
     <Card className="min-w-0">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="m-0 text-sm font-medium text-muted">{title}</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-ink">
+          <p className="mt-2 whitespace-nowrap text-2xl font-bold tabular-nums text-ink">
             <CountUp value={value} money={money} suffix={suffix} />
           </p>
           {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
@@ -350,9 +350,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${employeeOnly ? "xl:grid-cols-2" : "lg:grid-cols-3 xl:grid-cols-6"}`} aria-label="Key metrics">
-        <StatCard title="Requisitions" value={requisitionCount} icon={FileText} hint="Visible to your role" />
-        <StatCard
+      <section className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${employeeOnly ? "xl:grid-cols-2" : "lg:grid-cols-3"}`} aria-label="Key metrics">        <StatCard
           title="My pending approvals"
           value={summary.myPendingApprovals}
           icon={ClipboardList}
