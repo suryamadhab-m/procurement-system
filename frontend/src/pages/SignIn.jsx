@@ -120,7 +120,7 @@ export default function SignIn() {
           </div>
         </div>
 
-        <div className="fade-up mb-150">
+        <div className="fade-up">
           <p className="m-0 text-xs uppercase tracking-[0.08em] text-amber">Vidzai Digital</p>
           <h1 className="mt-3 font-display text-4xl font-bold leading-tight">
             From requisition to delivery, in one place.
