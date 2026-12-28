@@ -1,6 +1,8 @@
 import { NavLink } from "react-router-dom";
 import { NAV_ITEMS } from "../../lib/nav";
 import { hasAnyRole } from "../../lib/roles";
+import { badgeFor } from "../../lib/useSidebarCounts";
+import MenuBadge from "./MenuBadge";
 
 // Indian fiscal year: April to March, e.g. "2026-27"
 function fiscalYear() {
@@ -9,7 +11,7 @@ function fiscalYear() {
   return `${start}-${String(start + 1).slice(2)}`;
 }
 
-export default function Sidebar({ user }) {
+export default function Sidebar({ user, counts, poOnRequisitions }) {
   const items = NAV_ITEMS.filter((item) => hasAnyRole(user, item.roles));
 
   return (
@@ -28,20 +30,24 @@ export default function Sidebar({ user }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        {items.map(({ path, label, icon: Icon }) => (
-          <NavLink
-            key={path}
-            to={path}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm no-underline transition-colors ${
-                isActive ? "bg-ink-soft font-semibold text-amber" : "text-[#C9D2E0] hover:bg-ink-soft hover:text-white"
-              }`
-            }
-          >
-            <Icon size={18} aria-hidden="true" />
-            {label}
-          </NavLink>
-        ))}
+        {items.map(({ path, label, icon: Icon }) => {
+          const badge = counts ? badgeFor(path, counts, poOnRequisitions) : { count: 0 };
+          return (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm no-underline transition-colors ${
+                  isActive ? "bg-ink-soft font-semibold text-amber" : "text-[#C9D2E0] hover:bg-ink-soft hover:text-white"
+                }`
+              }
+            >
+              <Icon size={18} aria-hidden="true" />
+              {label}
+              <MenuBadge count={badge.count} urgent={badge.urgent} />
+            </NavLink>
+          );
+        })}
       </div>
 
       <div className="mt-auto rounded-xl bg-[#16233A] p-3.5 text-xs leading-relaxed text-[#9AA6B8]">
