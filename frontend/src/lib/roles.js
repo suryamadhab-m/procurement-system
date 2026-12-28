@@ -1,5 +1,5 @@
-// The 5 roles from the database (table roles)
-export const ROLE_ORDER = ["EMPLOYEE", "MANAGER", "PROCUREMENT_OFFICER", "FINANCE", "ADMIN"];
+// The roles from the database (table roles)
+export const ROLE_ORDER = ["EMPLOYEE", "MANAGER", "PROCUREMENT_OFFICER", "FINANCE", "ADMIN", "SUPPLIER"];
 
 export const ROLE_LABELS = {
   EMPLOYEE: "Employee",
@@ -7,6 +7,7 @@ export const ROLE_LABELS = {
   PROCUREMENT_OFFICER: "Procurement Officer",
   FINANCE: "Finance",
   ADMIN: "Admin",
+  SUPPLIER: "Supplier",
 };
 
 // One short line per role, shown on the sign-in cards
@@ -16,6 +17,7 @@ export const ROLE_HINTS = {
   PROCUREMENT_OFFICER: "Level 2 review, suppliers and purchase orders",
   FINANCE: "Level 3 approval (1 lakh and above), budgets, audit",
   ADMIN: "Users, roles and system settings",
+  SUPPLIER: "Views purchase orders for their supplier",
 };
 
 // "Procurement Officer" for a user from GET /api/users

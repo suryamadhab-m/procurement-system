@@ -10,7 +10,7 @@ import com.vidzai.procurement.service.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,17 +18,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
-
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 class PurchaseOrderLifecycleServiceTest {
-
     @Autowired PurchaseOrderLifecycleService lifecycleService;
     @Autowired PurchaseOrderService purchaseOrderService;
     @Autowired RequisitionService requisitionService;
@@ -39,11 +36,20 @@ class PurchaseOrderLifecycleServiceTest {
     @Autowired SupplierRepository supplierRepository;
     @Autowired UserRepository userRepository;
     @Autowired CategoryRepository categoryRepository;
-
-    @MockBean BudgetService budgetService;
+    @MockitoBean BudgetService budgetService;
 
     private Long procurementUserId() {
         return userRepository.findByEmployeeCode("PRO-001")
+                .orElseThrow().getId();
+    }
+
+    private Long supplierUserId() {
+        return userRepository.findByEmployeeCode("SUPU-001")
+                .orElseThrow().getId();
+    }
+
+    private Long anotherSupplierUserId() {
+        return userRepository.findByEmployeeCode("SUPU-002")
                 .orElseThrow().getId();
     }
 
@@ -253,5 +259,76 @@ class PurchaseOrderLifecycleServiceTest {
 
         assertThrows(InvalidRequestStateException.class, () ->
                 lifecycleService.sendReminder(poId, userId));
+    }
+    @Test
+    void supplierCanStartProcessingConfirmedPurchaseOrder() {
+
+        PurchaseOrderResponse created = createPo(2);
+        Long poId = created.getId();
+
+        // Procurement sends and confirms the purchase order
+        lifecycleService.sendPo(poId, procurementUserId());
+        lifecycleService.confirmPo(poId, procurementUserId());
+
+        // The linked supplier starts processing
+        lifecycleService.startProcessing(poId, supplierUserId());
+
+        PurchaseOrder updated = purchaseOrderRepository.findById(poId)
+                .orElseThrow();
+
+        assertThat(updated.getStatus()).isEqualTo(PoStatus.PROCESSING);
+    }
+    @Test
+    void supplierCanDispatchProcessingPurchaseOrder() {
+
+        PurchaseOrderResponse created = createPo(2);
+        Long poId = created.getId();
+
+        lifecycleService.sendPo(poId, procurementUserId());
+        lifecycleService.confirmPo(poId, procurementUserId());
+        lifecycleService.startProcessing(poId, supplierUserId());
+
+        lifecycleService.markDispatched(
+                poId, supplierUserId(), "TRACK-123"
+        );
+
+        PurchaseOrder updated = purchaseOrderRepository.findById(poId)
+                .orElseThrow();
+
+        assertThat(updated.getStatus()).isEqualTo(PoStatus.DISPATCHED);
+        assertThat(updated.getTrackingReference()).isEqualTo("TRACK-123");
+        assertThat(updated.getDispatchedAt()).isNotNull();
+    }
+    @Test
+    void anotherSupplierCannotStartProcessingPurchaseOrder() {
+
+        PurchaseOrderResponse created = createPo(2);
+        Long poId = created.getId();
+
+        lifecycleService.sendPo(poId, procurementUserId());
+        lifecycleService.confirmPo(poId, procurementUserId());
+
+        assertThrows(
+                InvalidRequestStateException.class,
+                () -> lifecycleService.startProcessing(
+                        poId, anotherSupplierUserId()
+                )
+        );
+    }
+    @Test
+    void supplierCannotDispatchBeforeProcessing() {
+
+        PurchaseOrderResponse created = createPo(2);
+        Long poId = created.getId();
+
+        lifecycleService.sendPo(poId, procurementUserId());
+        lifecycleService.confirmPo(poId, procurementUserId());
+
+        assertThrows(
+                InvalidRequestStateException.class,
+                () -> lifecycleService.markDispatched(
+                        poId, supplierUserId(), "TRACK-123"
+                )
+        );
     }
 }
