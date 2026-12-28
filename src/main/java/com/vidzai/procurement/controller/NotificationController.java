@@ -4,14 +4,15 @@ import com.vidzai.procurement.security.CurrentUser;
 
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.NotificationResponse;
+import com.vidzai.procurement.dto.SidebarCountsResponse;
 import com.vidzai.procurement.service.NotificationInboxService;
+import com.vidzai.procurement.service.SidebarCountsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-// import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
@@ -19,13 +20,16 @@ import java.util.List;
 public class NotificationController {
 
     private final NotificationInboxService notificationInboxService;
+    private final SidebarCountsService sidebarCountsService;
 
-    public NotificationController(NotificationInboxService notificationInboxService) {
+    public NotificationController(NotificationInboxService notificationInboxService,
+                                  SidebarCountsService sidebarCountsService) {
         this.notificationInboxService = notificationInboxService;
+        this.sidebarCountsService = sidebarCountsService;
     }
 
     @GetMapping
-    @Operation(summary = "My notifications, newest first (uses X-User-Id)")
+    @Operation(summary = "My notifications, newest first")
     public ResponseEntity<ApiResponse<List<NotificationResponse>>> mine(@CurrentUser Long userId) {
         List<NotificationResponse> list = notificationInboxService.myNotifications(userId);
         return ResponseEntity.ok(ApiResponse.success(list.size() + " notification(s) found", list));
@@ -44,5 +48,21 @@ public class NotificationController {
     public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> getUnreadCount(@CurrentUser Long userId) {
         java.util.Map<String, Long> response = notificationInboxService.getUnreadCount(userId);
         return ResponseEntity.ok(ApiResponse.success("Unread count fetched", response));
+    }
+
+    @GetMapping("/counts")
+    @Operation(summary = "Numbers for the menu badges: pending approvals, requisition and PO updates, new supplier orders")
+    public ResponseEntity<ApiResponse<SidebarCountsResponse>> counts(@CurrentUser Long userId) {
+        return ResponseEntity.ok(ApiResponse.success("Menu counts loaded",
+                sidebarCountsService.counts(userId)));
+    }
+
+    @PostMapping("/seen")
+    @Operation(summary = "Clear a menu badge after opening its page: group=REQUISITIONS or PURCHASE_ORDERS")
+    public ResponseEntity<ApiResponse<SidebarCountsResponse>> markSeen(
+            @CurrentUser Long userId,
+            @RequestParam("group") SidebarCountsService.Group group) {
+        return ResponseEntity.ok(ApiResponse.success("Updates marked as seen",
+                sidebarCountsService.markSeen(userId, group)));
     }
 }

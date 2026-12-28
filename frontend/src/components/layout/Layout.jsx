@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import api, {
   clearAuthToken,
   errorMessage,
   getAuthToken,
   unwrap,
 } from "../../api/client";
-import { navItemFor } from "../../lib/nav";
+import { NAV_ITEMS, navItemFor } from "../../lib/nav";
+import { badgeFor, useSidebarCounts } from "../../lib/useSidebarCounts";
 import { hasAnyRole, roleLabel } from "../../lib/roles";
 import { UserContext } from "./userContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import UserSwitcher from "./UserSwitcher";
+import MenuBadge from "./MenuBadge";
 import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
 
@@ -21,6 +23,12 @@ export default function Layout() {
   const [error, setError] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const { pathname } = useLocation();
+
+  // Employees have no Purchase Orders menu, so their PO news shows on Requisitions
+  const purchaseOrdersItem = NAV_ITEMS.find((item) => item.path === "/purchase-orders");
+  const poOnRequisitions = Boolean(user) && !hasAnyRole(user, purchaseOrdersItem?.roles);
+  const counts = useSidebarCounts(user, pathname, poOnRequisitions);
+  const supplierBadge = badgeFor("/supplier/orders", counts, false);
 
   useEffect(() => {
     if (!token) return;
@@ -78,7 +86,7 @@ export default function Layout() {
     return (
       <UserContext.Provider value={user}>
         <div className="min-h-screen bg-sand">
-          <header className="flex items-center justify-between border-b border-line bg-white px-6 py-4">
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-white px-6 py-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-amber font-display font-bold text-ink">
                 EP
@@ -88,6 +96,29 @@ export default function Layout() {
                 <div className="text-xs text-muted">Enterprise Procurement System</div>
               </div>
             </div>
+            <nav aria-label="Supplier menu" className="flex items-center gap-2">
+              <NavLink
+                to="/supplier/orders"
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold no-underline ${
+                    isActive ? "bg-ink text-white" : "text-ink hover:bg-sand"
+                  }`
+                }
+              >
+                My orders
+                <MenuBadge count={supplierBadge.count} urgent={supplierBadge.urgent} />
+              </NavLink>
+              <NavLink
+                to="/supplier/catalog"
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-2 text-sm font-semibold no-underline ${
+                    isActive ? "bg-ink text-white" : "text-ink hover:bg-sand"
+                  }`
+                }
+              >
+                My catalog
+              </NavLink>
+            </nav>
             <UserSwitcher user={user} />
           </header>
           <main className="mx-auto max-w-7xl px-6 py-8">
@@ -104,7 +135,7 @@ export default function Layout() {
   return (
     <UserContext.Provider value={user}>
       <div className="flex min-h-screen">
-        <Sidebar user={user} />
+        <Sidebar user={user} counts={counts} poOnRequisitions={poOnRequisitions} />
         <main className="min-w-0 flex-1 px-8 pb-10 pt-6">
           <Topbar user={user} />
           <div key={pathname} className="fade-up mt-6">

@@ -23,11 +23,30 @@ const emptyForm = {
   categoryIds: [],
 };
 
+const emptyCatalogForm = {
+  supplierId: "",
+  categoryId: "",
+  itemName: "",
+  unit: "",
+  unitPrice: "",
+  availableQty: "",
+  leadTimeDays: "",
+};
+
 export default function Suppliers() {
   const toast = useToast();
 
   const [suppliers, setSuppliers] = useState([]);
   const [categories, setCategories] = useState([]);
+
+  const [catalogItems, setCatalogItems] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [showCatalogForm, setShowCatalogForm] = useState(false);
+  const [editingCatalogItem, setEditingCatalogItem] = useState(null);
+
+  const [catalogForm, setCatalogForm] = useState(emptyCatalogForm);
+  const [catalogSaving, setCatalogSaving] = useState(false);
+
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -38,6 +57,8 @@ export default function Suppliers() {
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [actionStatus, setActionStatus] = useState("");
   const [remarks, setRemarks] = useState("");
+
+  const [activeTab, setActiveTab] = useState("suppliers");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -57,9 +78,28 @@ export default function Suppliers() {
     }
   }, [toast]);
 
+  const loadCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+
+    try {
+      const response = await api.get("/catalog");
+      setCatalogItems(unwrap(response) || []);
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [toast]);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (activeTab === "catalog") {
+      loadCatalog();
+    }
+  }, [activeTab, loadCatalog]);
 
   const filteredSuppliers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -79,6 +119,69 @@ export default function Suppliers() {
 
   const updateField = (field, value) => {
     setForm((previous) => ({ ...previous, [field]: value }));
+  };
+
+  const updateCatalogField = (field, value) => {
+    setCatalogForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+  const openNewCatalogForm = () => {
+    setEditingCatalogItem(null);
+    setCatalogForm(emptyCatalogForm);
+    setShowCatalogForm(true);
+  };
+
+  const openEditCatalogForm = (item) => {
+    setEditingCatalogItem(item);
+
+    setCatalogForm({
+      supplierId: String(item.supplierId || ""),
+      categoryId: String(item.categoryId || ""),
+      itemName: item.itemName || "",
+      unit: item.unit || "",
+      unitPrice: String(item.unitPrice ?? ""),
+      availableQty: String(item.availableQty ?? ""),
+      leadTimeDays: String(item.leadTimeDays ?? ""),
+    });
+
+    setShowCatalogForm(true);
+  };
+
+  const saveCatalogItem = async (event) => {
+    event.preventDefault();
+
+    setCatalogSaving(true);
+
+    const payload = {
+      ...catalogForm,
+      supplierId: Number(catalogForm.supplierId),
+      categoryId: Number(catalogForm.categoryId),
+      unitPrice: Number(catalogForm.unitPrice),
+      availableQty: Number(catalogForm.availableQty),
+      leadTimeDays: Number(catalogForm.leadTimeDays),
+    };
+
+    try {
+      if (editingCatalogItem) {
+        await api.put(`/catalog/${editingCatalogItem.id}`, payload);
+        toast("Catalog item updated successfully.");
+      } else {
+        await api.post("/catalog", payload);
+        toast("Catalog item added successfully.");
+      }
+
+      setShowCatalogForm(false);
+      setEditingCatalogItem(null);
+      setCatalogForm(emptyCatalogForm);
+      await loadCatalog();
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setCatalogSaving(false);
+    }
   };
 
   const toggleCategory = (categoryId) => {
@@ -230,6 +333,33 @@ export default function Suppliers() {
             }
         />
 
+        <div className="flex gap-3 border-b border-line">
+          <button
+              type="button"
+              onClick={() => setActiveTab("suppliers")}
+              className={`px-4 py-3 text-sm font-semibold ${
+                  activeTab === "suppliers"
+                      ? "border-b-2 border-ink text-ink"
+                      : "text-muted"
+              }`}
+          >
+            Suppliers
+          </button>
+
+          <button
+              type="button"
+              onClick={() => setActiveTab("catalog")}
+              className={`px-4 py-3 text-sm font-semibold ${
+                  activeTab === "catalog"
+                      ? "border-b-2 border-ink text-ink"
+                      : "text-muted"
+              }`}
+          >
+            Catalog
+          </button>
+        </div>
+
+        {activeTab === "suppliers" && (
         <Card>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -322,6 +452,243 @@ export default function Suppliers() {
               </div>
           )}
         </Card>
+              )}
+
+        {activeTab === "catalog" && (
+            <Card>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-ink">Supplier Catalog</h2>
+                  <p className="text-sm text-muted">
+                    {catalogItems.length} catalog item(s) found
+                  </p>
+                </div>
+
+                <Button icon={Plus} onClick={openNewCatalogForm}>
+                  Add Catalog Item
+                </Button>
+              </div>
+
+              {catalogLoading ? (
+                  <p className="py-8 text-center text-sm text-muted">
+                    Loading catalog...
+                  </p>
+              ) : catalogItems.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted">
+                    No catalog items found.
+                  </p>
+              ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[800px] text-left text-sm">
+                      <thead>
+                      <tr className="border-b border-line text-muted">
+                        <th className="px-3 py-3">Supplier</th>
+                        <th className="px-3 py-3">Item</th>
+                        <th className="px-3 py-3">Price (₹)</th>
+                        <th className="px-3 py-3">Stock</th>
+                        <th className="px-3 py-3">Lead Time (days)</th>
+                        <th className="px-3 py-3">Actions</th>
+                      </tr>
+                      </thead>
+
+                      <tbody>
+                      {catalogItems.map((item) => (
+                          <tr
+                              key={item.id}
+                              className="border-b border-line last:border-0"
+                          >
+                            <td className="px-3 py-4">
+                              {item.supplierName || item.supplier?.legalName || "—"}
+                            </td>
+                            <td className="px-3 py-4 font-medium text-ink">
+                              {item.itemName}
+                            </td>
+                            <td className="px-3 py-4">
+                              ₹{Number(item.unitPrice || 0).toFixed(2)}
+                              {item.unit ? ` / ${item.unit}` : ""}
+                            </td>
+                            <td className="px-3 py-4">
+                              {item.availableQty ?? "—"}
+                            </td>
+                            <td className="px-3 py-4">
+                              {item.leadTimeDays ?? "—"}
+                            </td>
+                            <td className="px-3 py-4">
+                              <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => openEditCatalogForm(item)}
+                              >
+                                Edit
+                              </Button>
+                            </td>
+                          </tr>
+                      ))}
+                      </tbody>
+                    </table>
+                  </div>
+              )}
+            </Card>
+        )}
+
+        {showCatalogForm && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+              <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+
+                <div className="mb-5 flex items-center justify-between">
+                  <h2 className="text-xl font-bold text-ink">
+                    {editingCatalogItem ? "Edit Catalog Item" : "Add Catalog Item"}
+                  </h2>
+
+                  <button
+                      type="button"
+                      onClick={() => setShowCatalogForm(false)}
+                      className="rounded-lg p-2 hover:bg-sand"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <form onSubmit={saveCatalogItem} className="space-y-4">
+
+                  <label className="block space-y-1">
+                    <span className="text-sm font-medium text-ink">Supplier *</span>
+                    <select
+                        required
+                        value={catalogForm.supplierId}
+                        onChange={(event) =>
+                            updateCatalogField("supplierId", event.target.value)
+                        }
+                        className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                    >
+                      <option value="">Select Supplier</option>
+                      {suppliers
+                          .filter((supplier) => supplier.status === "ACTIVE")
+                          .map((supplier) => (
+                              <option key={supplier.id} value={supplier.id}>
+                                {supplier.legalName}
+                              </option>
+                          ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-sm font-medium text-ink">Category *</span>
+                    <select
+                        required
+                        value={catalogForm.categoryId}
+                        onChange={(event) =>
+                            updateCatalogField("categoryId", event.target.value)
+                        }
+                        className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                    >
+                      <option value="">Select Category</option>
+                      {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1">
+                      <span className="text-sm font-medium text-ink">Item Name *</span>
+                      <input
+                          required
+                          type="text"
+                          value={catalogForm.itemName}
+                          onChange={(event) =>
+                              updateCatalogField("itemName", event.target.value)
+                          }
+                          className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                          placeholder="Enter item name"
+                      />
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-sm font-medium text-ink">Unit *</span>
+                      <input
+                          required
+                          type="text"
+                          value={catalogForm.unit}
+                          onChange={(event) =>
+                              updateCatalogField("unit", event.target.value)
+                          }
+                          className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                          placeholder="e.g. kg, litre, piece"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block space-y-1">
+                      <span className="text-sm font-medium text-ink">Unit Price (₹) *</span>
+                      <input
+                          required
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={catalogForm.unitPrice}
+                          onChange={(event) =>
+                              updateCatalogField("unitPrice", event.target.value)
+                          }
+                          className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                          placeholder="Enter price"
+                      />
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-sm font-medium text-ink">Available Stock *</span>
+                      <input
+                          required
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={catalogForm.availableQty}
+                          onChange={(event) =>
+                              updateCatalogField("availableQty", event.target.value)
+                          }
+                          className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                          placeholder="Enter quantity"
+                      />
+                    </label>
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-sm font-medium text-ink">
+                         Lead Time (days) *
+                    </span>
+                    <input
+                        required
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={catalogForm.leadTimeDays}
+                        onChange={(event) =>
+                            updateCatalogField("leadTimeDays", event.target.value)
+                        }
+                        className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                        placeholder="Enter delivery days"
+                    />
+                  </label>
+                  <div className="flex justify-end gap-3 pt-3">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setShowCatalogForm(false)}
+                    >
+                      Cancel
+                    </Button>
+
+                    <Button
+                        type="submit"
+                        loading={catalogSaving}
+                    >
+                      {editingCatalogItem ? "Update Catalog Item" : "Add Catalog Item"}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+        )}
+
 
         {showRegister && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

@@ -28,7 +28,7 @@ Both come back in the usual error format: `{ "success": false, "status": ..., "m
 
 | Path | Access |
 |------|--------|
-| `POST /api/auth/login` | Public |
+| `POST /api/auth/login`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Public |
 | `/api/system/status`, `/actuator/health`, `/actuator/info` | Public |
 | Swagger UI and `/v3/api-docs` | Public (calls still need a token) |
 | Other `/actuator/**` | ADMIN only |
@@ -89,21 +89,62 @@ If a secret is ever pushed: change it immediately (a new `JWT_SECRET` makes ever
 
 ## Tests
 
-- `AuthControllerTest`: right password gives a token; wrong password gives 401; no token or a forged token gives 401.
-- All controller tests sign in with real tokens through the `TestTokens` helper (`tokens.bearer(userId)`).
-- `Milestone4SchemaTest`: supplier logins exist, are linked to their supplier and have the demo password.
+- `AuthControllerTest`: correct password gives a token when OTP is disabled; wrong password gives 401; missing or forged tokens give 401.
+- `AuthOtpIntegrationTest`: verifies the complete email OTP flow:
+  - Correct password starts OTP verification and returns a challenge ID without a JWT.
+  - Correct OTP returns a JWT and allows access to `/api/auth/me`.
+  - Wrong OTP returns 401 and increments the failed-attempt count.
+  - Five incorrect attempts prevent further verification.
+  - Expired OTPs are rejected.
+  - An OTP cannot be reused.
+  - Resending within 30 seconds is rejected.
+  - Forgot password for an unknown email returns a generic success response without sending an email.
+  - Correct password-reset OTP changes the password; the old password stops working and the new password works.
+- `SecurityIntegrationTest`: verifies missing tokens, tampered tokens and role-based access restrictions.
+- `Milestone4SchemaTest`: verifies supplier logins, supplier links and demo passwords.
+- All other controller tests use the existing test authentication setup where applicable.
 
-## Optional email OTP
+## Email OTP authentication
 
-- The frontend supports an optional OTP step when login returns
-  `otpRequired: true` and a `challengeId`. It sends the 6-digit code and
-  challenge ID to `POST /api/auth/verify-otp`.
-- Keep OTP disabled until the backend verification endpoint and email delivery
-  flow are available. The current login endpoint continues to issue a JWT
-  directly when OTP is disabled.
+OTP is enabled through the `app.otp.enabled` configuration property.
 
-The backend must enforce the OTP lifetime, attempt limit and resend cooldown;
-the screen does not replace those checks.
+When OTP is enabled:
+
+1. The user submits email and password to `POST /api/auth/login`.
+2. After successful password verification, the backend generates a six-digit OTP.
+3. The OTP is emailed to the registered user.
+4. The backend returns `otpRequired`, `challengeId` and a masked email address. It does not return a JWT at this stage.
+5. The user submits the challenge ID and OTP to `POST /api/auth/verify-otp`.
+6. After successful verification, the backend returns a JWT and user details.
+
+### OTP security rules
+
+- OTP codes are stored as BCrypt hashes, not plain-text codes.
+- OTP expires after 5 minutes.
+- A maximum of 5 incorrect attempts is allowed.
+- Resending is restricted by a 30-second cooldown.
+- A successfully used OTP cannot be reused.
+- Expired and used OTPs are rejected.
+
+### Password reset
+
+- `POST /api/auth/forgot-password` starts the password-reset OTP flow.
+- Unknown email addresses receive the same generic success response to prevent account enumeration.
+- `POST /api/auth/reset-password` verifies the OTP and updates the password hash.
+
+### Configuration
+
+| Property | Default |
+|---|---:|
+| `app.otp.enabled` | `true` |
+| `app.otp.expiry-minutes` | `5` |
+| `app.otp.max-attempts` | `5` |
+| `app.otp.resend-seconds` | `30` |
+
+For automated tests, OTP is disabled in the general test profile. `AuthOtpIntegrationTest` explicitly enables it using `@TestPropertySource`.
+
+When OTP is disabled, successful password authentication returns a JWT directly.
+
 
 ## Remaining Milestone 4 work
 

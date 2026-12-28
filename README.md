@@ -9,7 +9,7 @@
 ![OpenAPI](https://img.shields.io/badge/Swagger-OpenAPI-85EA2D?logo=swagger&logoColor=black)
 ![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)
 
-> **Stack:** Java 17 · Spring Boot 3.5 · Hibernate / Spring Data JPA · MySQL 8 · Swagger/OpenAPI · React · Vite
+> **Stack:** Java 17 · Spring Boot 3.5 · Spring Security (JWT + email OTP) · Hibernate / Spring Data JPA · MySQL 8 · Swagger/OpenAPI · React · Vite · Docker
 
 ---
 
@@ -20,11 +20,14 @@
 | **Milestone 1** | ✅ Done | Foundation, schema, Purchase Request module |
 | **Milestone 2** | ✅ Done | Suppliers, requisitions, 3-level approval workflow, users / audit / notifications |
 | **Milestone 3** | ✅ Done | Purchase orders, reporting, React frontend and integration |
+| **Milestone 4** | ✅ Done | Automatic supplier selection and PO, supplier portal, live dashboard, JWT + email OTP, Docker |
 
 ### 📚 Quick links
 
 - ➡️ **Milestone 2 summary:** [`milestone2-summary.md`](docs/milestone2/milestone2-summary.md)
 - ➡️ **Milestone 3 summary:** [`milestone3-summary.md`](docs/milestone3/milestone3-summary.md)
+- ➡️ **Milestone 4 summary:** [`milestone4-summary.md`](docs/milestone4/milestone4-summary.md)
+- ➡️ **User guide:** [`user-guide.md`](docs/milestone4/user-guide.md)
 - ➡️ **Purchase Request APIs** (Milestone 1 task): [`purchase-request-module.md`](docs/purchase-request-module.md)
 
 ---
@@ -38,10 +41,11 @@
 5. [Push to GitHub](#5--push-to-github)
 6. [Troubleshooting](#-troubleshooting)
 7. [Project structure](#-project-structure)
-8. [Database at a glance](#-database-at-a-glance-19-tables)
+8. [Database at a glance](#-database-at-a-glance-22-tables)
 9. [Milestone 2: Procurement workflow](#-milestone-2-procurement-workflow)
 10. [Milestone 3: Purchase orders, reporting and React frontend](#-milestone-3-purchase-orders-reporting-and-react-frontend)
-11. [Contributors](#-contributors)
+11. [Milestone 4: Automation, supplier portal, security and Docker](#-milestone-4-automation-supplier-portal-security-and-docker)
+12. [Contributors](#-contributors)
 
 ---
 
@@ -97,19 +101,19 @@ spring.datasource.password=${DB_PASSWORD:root}
 
 Right-click `ProcurementApplication.java` and choose **Run**. On startup:
 
-- `schema.sql` creates all **19 tables**.
+- `schema.sql` creates all **22 tables**.
 - `data.sql` loads roles, departments, categories, approval rules and budgets.
 
 Then open:
 
 | URL | What you should see |
 |---|---|
-| <http://localhost:8080/api/system/status> | `"schemaReady": true`, `"tablesPresent": "19/19"` |
+| <http://localhost:8080/api/system/status> | `"schemaReady": true`, `"tablesPresent": "22/22"` |
 | <http://localhost:8080/swagger-ui.html> | Swagger UI with the available APIs |
 | <http://localhost:8080/api/master/departments> | 5 departments read through Hibernate |
 | <http://localhost:8080/actuator/health> | `"status": "UP"` |
 
-In MySQL Workbench, `procurement_db` will show all 19 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
+In MySQL Workbench, `procurement_db` will show all 22 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
 
 ### 🧪 No MySQL yet?
 
@@ -175,7 +179,7 @@ src/main/java/com/vidzai/procurement
 └── exception/     Global JSON error handling
 
 src/main/resources
-├── schema.sql     19-table MySQL schema (single source of truth)
+├── schema.sql     22-table MySQL schema (single source of truth)
 ├── data.sql       Master/seed data
 └── application.properties
 
@@ -192,7 +196,7 @@ docs/
 
 ---
 
-## 🗄️ Database at a glance (19 tables)
+## 🗄️ Database at a glance (22 tables)
 
 | Group | Tables |
 |---|---|
@@ -201,6 +205,7 @@ docs/
 | ✅ Module 2 – Workflow | `approval_rules`, `budgets`, `purchase_requisitions`, `requisition_items`, `approval_steps` |
 | 📦 Module 3 – Purchase orders | `purchase_orders`, `po_items`, `po_status_history`, `supplier_performance` |
 | 🔔 Module 5 – Audit & alerts | `audit_logs`, `notifications` |
+| 🤖 Milestone 4 – Catalog, supplier logins, OTP | `supplier_products`, `supplier_users`, `otp_codes` |
 | 📝 Purchase Request module (built) | `purchase_requests` |
 
 > [!NOTE]
@@ -218,7 +223,7 @@ docs/
 | Users, audit log, notifications | Amar | `/api/users`, `/api/admin/users`, `/api/audit-logs`, `/api/notifications` | [`users-audit-notifications.md`](docs/milestone2/users-audit-notifications.md) |
 
 > [!IMPORTANT]
-> **Who is acting:** Milestone 2 APIs read the acting user from the `X-User-Id` request header (JWT login replaces it in Milestone 4). A missing header returns `400`.
+> **Who is acting:** In Milestone 2 and 3 the acting user came from the `X-User-Id` header. **Since Milestone 4 every API uses a JWT** (`Authorization: Bearer <token>`); see [security.md](docs/milestone4/security.md).
 
 ### 🎭 Demo users (fake data from `data.sql`)
 
@@ -280,7 +285,7 @@ npm run dev
 Vite prints the frontend URL in the terminal. The default is <http://localhost:5173>.
 
 > [!TIP]
-> The frontend uses the backend API and the `X-User-Id` header to identify the selected demo user during this milestone. Keep both backend and frontend running while testing.
+> Since Milestone 4 the frontend signs in with email, password and an emailed code (JWT). Keep both backend and frontend running while testing.
 
 ### 🧭 API and workflow notes
 
@@ -316,6 +321,77 @@ Vite prints the frontend URL in the terminal. The default is <http://localhost:5
 
 > [!CAUTION]
 > Items marked pending have not yet been recorded as tested against the latest merged application.
+
+---
+
+## 🚀 Milestone 4: Automation, supplier portal, security and Docker
+
+When a requisition gets its **final approval**, the system now **chooses the best supplier, creates the purchase order, sends it and emails the supplier** by itself. Suppliers move the order forward in **their own portal**, and the procurement team follows every order on a **live dashboard**. Sign-in uses **JWT with an email OTP**, and the whole stack starts with **one Docker command**.
+
+### ✨ Main features
+
+| Feature | Owner | What it does |
+|---|---|---|
+| Automatic PO generation | Surya | Final approval → PO at catalog prices + 18% GST, status Sent, stock reserved |
+| Automatic supplier selection | Shahiti | Only suppliers with stock; score = 40% price + 30% rating + 20% on-time + 10% delivery time |
+| Supplier notification | Amar | Email (Mailpit in the demo) + portal notice when a PO is sent |
+| Supplier portal | Tejas | My orders: Accept → Processing → Dispatch (tracking no.) → Partial / full delivery; My catalog |
+| Live dashboard | Amar | Open POs, delivery progress, Late badge; refreshes every 15 s |
+| Selection panel and catalog UI | Shahiti | "Why this supplier" score panel, Auto badge, catalog tab |
+| JWT sign-in, email OTP, forgot password | Surya (backend), Tejas (frontend) | 6-digit code, 5-min expiry, 5 tries, 30 s resend |
+| Role-based API security | Shahiti | `@PreAuthorize` on every controller; suppliers see only their own orders |
+| Docker deployment | Surya | MySQL + Mailpit + backend + frontend with `docker compose up -d --build` |
+| Postman M4, tests, docs | Surya | 68-request end-to-end collection, live-orders tests, user guide, API docs, summary |
+
+### 🎭 Demo logins (fake data, password `Demo@123`)
+
+| Person | Email | Role |
+|---|---|---|
+| Rahul Sharma | `rahul.sharma@demo.local` | Employee |
+| Anita Rao | `anita.rao@demo.local` | Manager |
+| Vikram Das | `vikram.das@demo.local` | Procurement officer |
+| Neha Gupta | `neha.gupta@demo.local` | Finance |
+| System Admin | `admin@demo.local` | Admin |
+| Apex IT (supplier) | `sales@apexit.demo.local` | Supplier |
+
+The sign-in code arrives in **Mailpit** at <http://localhost:8025>.
+
+### 🐳 Run everything with Docker
+
+```bash
+cp .env.example .env      # then set your own local values in .env
+docker compose up -d --build
+```
+
+| Service | Address |
+|---|---|
+| Frontend | <http://localhost:3000> |
+| Backend / Swagger | <http://localhost:8080/swagger-ui.html> |
+| Mailpit (demo inbox) | <http://localhost:8025> |
+
+> [!IMPORTANT]
+> `.env` holds your local passwords and secret. It is git-ignored; never commit it.
+
+### 📚 Milestone 4 documentation
+
+- [Milestone 4 summary](docs/milestone4/milestone4-summary.md)
+- [User guide](docs/milestone4/user-guide.md)
+- [API reference](docs/milestone4/api.md)
+- [Automation: approval → PO → supplier](docs/milestone4/automation.md)
+- [Supplier portal](docs/milestone4/supplier-portal.md)
+- [Security](docs/milestone4/security.md)
+- [Frontend sign-in](docs/milestone4/frontend-auth.md)
+- [Deployment with Docker](docs/milestone4/deployment.md)
+- [Milestone 4 Postman collection](postman/m4/README.md)
+
+### 🔍 Verification status
+
+| Item | Status |
+|---|:---:|
+| Postman M4 end-to-end (OTP sign-in → approvals → auto PO → supplier portal → live dashboard → security → password reset) | 🟢 **107/107 passed** → [run summary](postman/results/m4-run-summary.png) |
+| Live-orders API tests | 🟢 7/7 passed |
+| Automatic PO in the browser (PO sent, supplier email in Mailpit, visible in the portal) | 🟢 Checked |
+| Full JUnit run, browser click-through and fresh Docker run after the final merge | ⏳ Pending |
 
 ---
 

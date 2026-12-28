@@ -20,7 +20,13 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     @EntityGraph(attributePaths = {"requisition", "supplier", "createdBy", "items"})
     List<PurchaseOrder> findBySupplier_IdOrderByCreatedAtDesc(Long supplierId);
 
+    @EntityGraph(attributePaths = {"requisition", "supplier", "createdBy", "items"})
+    Optional<PurchaseOrder> findByIdAndSupplier_Id(Long id, Long supplierId);
+
     List<PurchaseOrder> findByStatusOrderByCreatedAtDesc(PoStatus status);
+
+    /** For the supplier's menu badge: orders sent to them and not yet accepted. */
+    long countBySupplier_IdAndStatus(Long supplierId, PoStatus status);
 
     /** Used to build the next number, e.g. PO-2026-00007. */
     long countByPoNumberStartingWith(String prefix);
