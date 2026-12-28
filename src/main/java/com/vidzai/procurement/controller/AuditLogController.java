@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -24,6 +25,7 @@ public class AuditLogController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('FINANCE','ADMIN')")
     @Operation(summary = "History of one record, newest first. Example: entityType=REQUISITION&entityId=1")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> history(
             @CurrentUser Long userId,

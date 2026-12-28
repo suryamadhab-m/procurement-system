@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -32,6 +33,7 @@ public class PurchaseOrderController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Create a purchase order from an APPROVED requisition (Procurement Officer, Admin)")
     public ResponseEntity<ApiResponse<PurchaseOrderResponse>> create(
             @CurrentUser Long userId,

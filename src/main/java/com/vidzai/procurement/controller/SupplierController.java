@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -30,6 +31,7 @@ public class SupplierController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Register a new supplier (PROCUREMENT_OFFICER or ADMIN, status PENDING_VERIFICATION)")
     public ResponseEntity<ApiResponse<SupplierResponse>> create(
             @CurrentUser Long userId,
@@ -60,6 +62,7 @@ public class SupplierController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Update supplier details (not allowed for BLACKLISTED suppliers)")
     public ResponseEntity<ApiResponse<SupplierResponse>> update(
             @PathVariable("id") Long id,
@@ -71,6 +74,7 @@ public class SupplierController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Verify (ACTIVE), suspend or blacklist a supplier; remarks required to suspend or blacklist")
     public ResponseEntity<ApiResponse<SupplierResponse>> changeStatus(
             @PathVariable("id") Long id,
