@@ -12,6 +12,7 @@ import PurchaseOrderDetail from "./pages/PurchaseOrderDetail";
 import Suppliers from "./pages/Suppliers";
 import Reports from "./pages/Reports";
 import AuditLog from "./pages/AuditLog";
+import SupplierOrders from "./pages/SupplierOrders";
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/suppliers" element={<Suppliers />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/audit-log" element={<AuditLog />} />
+        <Route path="/supplier/orders" element={<SupplierOrders />} />
       </Route>
 
       {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}
