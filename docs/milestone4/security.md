@@ -28,7 +28,7 @@ Both come back in the usual error format: `{ "success": false, "status": ..., "m
 
 | Path | Access |
 |------|--------|
-| `POST /api/auth/login` | Public |
+| `POST /api/auth/login`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Public |
 | `/api/system/status`, `/actuator/health`, `/actuator/info` | Public |
 | Swagger UI and `/v3/api-docs` | Public (calls still need a token) |
 | Other `/actuator/**` | ADMIN only |
@@ -93,17 +93,19 @@ If a secret is ever pushed: change it immediately (a new `JWT_SECRET` makes ever
 - All controller tests sign in with real tokens through the `TestTokens` helper (`tokens.bearer(userId)`).
 - `Milestone4SchemaTest`: supplier logins exist, are linked to their supplier and have the demo password.
 
-## Optional email OTP
+## Email OTP and password reset
 
-- The frontend supports an optional OTP step when login returns
-  `otpRequired: true` and a `challengeId`. It sends the 6-digit code and
-  challenge ID to `POST /api/auth/verify-otp`.
-- Keep OTP disabled until the backend verification endpoint and email delivery
-  flow are available. The current login endpoint continues to issue a JWT
-  directly when OTP is disabled.
+- `OTP_ENABLED` controls OTP for sign-in (enabled by default). With OTP enabled,
+  login sends a six-digit email code and returns a challenge ID; the frontend
+  verifies it at `POST /api/auth/verify-otp` and can request a resend at
+  `POST /api/auth/resend-otp`.
+- The server enforces the five-minute lifetime, five-attempt limit and
+  30-second resend cooldown. The UI countdown is informational.
+- `/forgot-password` sends a reset code through `POST /api/auth/forgot-password`
+  and sets the new password through `POST /api/auth/reset-password`. Unknown
+  email addresses get the same response as known addresses.
 
-The backend must enforce the OTP lifetime, attempt limit and resend cooldown;
-the screen does not replace those checks.
+OTP codes are stored as BCrypt hashes and can only be used once.
 
 ## Remaining Milestone 4 work
 

@@ -115,27 +115,35 @@ public class PurchaseOrderLifecycleService {
         return PurchaseOrderResponse.from(po);
     }
 
+    @Transactional
+    public PurchaseOrderResponse acceptBySupplier(Long poId, Long userId) {
+        PurchaseOrder po = getSupplierOrder(poId, userId);
+        requireStatus(po, PoStatus.SENT);
+        po.setSupplierConfirmedAt(LocalDateTime.now());
+        updateStatus(po, PoStatus.CONFIRMED, userId,
+                "Supplier accepted the purchase order");
+        auditLogService.log("PURCHASE_ORDER", poId, "SUPPLIER_PO_ACCEPTED", userId,
+                "Supplier accepted PO " + po.getPoNumber());
+        notifyRole(po, "PROCUREMENT_OFFICER", "SUPPLIER_PO_ACCEPTED",
+                "Supplier accepted purchase order",
+                "Supplier accepted purchase order " + po.getPoNumber());
+        return PurchaseOrderResponse.from(po);
+    }
+
     // Supplier confirms that processing has started: CONFIRMED -> PROCESSING
     @Transactional
     public PurchaseOrderResponse startProcessing(Long poId, Long userId) {
-
-        userAccessService.requireAnyRole(userId, "SUPPLIER");
-
-        PurchaseOrder po = getPurchaseOrder(poId);
-
-        var supplierUser = supplierUserRepository.findByUserId(userId)
-                .orElseThrow(() -> new InvalidRequestStateException(
-                        "Supplier account is not linked to a supplier"));
-
-        if (!supplierUser.getSupplier().getId().equals(po.getSupplier().getId())) {
-            throw new InvalidRequestStateException(
-                    "You are not authorized to update this purchase order");
-        }
+        PurchaseOrder po = getSupplierOrder(poId, userId);
 
         requireStatus(po, PoStatus.CONFIRMED);
 
         updateStatus(po, PoStatus.PROCESSING, userId,
                 "Supplier started processing the purchase order");
+        auditLogService.log("PURCHASE_ORDER", poId, "SUPPLIER_PO_PROCESSING", userId,
+                "Supplier started processing PO " + po.getPoNumber());
+        notifyRole(po, "PROCUREMENT_OFFICER", "SUPPLIER_PO_PROCESSING",
+                "Supplier started processing",
+                "Supplier started processing purchase order " + po.getPoNumber());
 
         return PurchaseOrderResponse.from(po);
     }
@@ -144,19 +152,7 @@ public class PurchaseOrderLifecycleService {
     @Transactional
     public PurchaseOrderResponse markDispatched(
             Long poId, Long userId, String trackingReference) {
-
-        userAccessService.requireAnyRole(userId, "SUPPLIER");
-
-        PurchaseOrder po = getPurchaseOrder(poId);
-
-        var supplierUser = supplierUserRepository.findByUserId(userId)
-                .orElseThrow(() -> new InvalidRequestStateException(
-                        "Supplier account is not linked to a supplier"));
-
-        if (!supplierUser.getSupplier().getId().equals(po.getSupplier().getId())) {
-            throw new InvalidRequestStateException(
-                    "You are not authorized to update this purchase order");
-        }
+        PurchaseOrder po = getSupplierOrder(poId, userId);
 
         if (trackingReference == null || trackingReference.isBlank()) {
             throw new BadRequestException("Tracking reference is required");
@@ -169,8 +165,32 @@ public class PurchaseOrderLifecycleService {
 
         updateStatus(po, PoStatus.DISPATCHED, userId,
                 "Supplier dispatched the purchase order");
+        auditLogService.log("PURCHASE_ORDER", poId, "SUPPLIER_PO_DISPATCHED", userId,
+                "Supplier dispatched PO " + po.getPoNumber()
+                        + " with tracking reference " + trackingReference);
+        notifyRole(po, "PROCUREMENT_OFFICER", "SUPPLIER_PO_DISPATCHED",
+                "Supplier dispatched the order",
+                "Supplier dispatched purchase order " + po.getPoNumber());
+        notifyRequester(po, "PO_DISPATCHED",
+                "Purchase order dispatched",
+                "Purchase order " + po.getPoNumber() + " has been dispatched.");
 
         return PurchaseOrderResponse.from(po);
+    }
+
+    private PurchaseOrder getSupplierOrder(Long poId, Long userId) {
+        userAccessService.requireAnyRole(userId, "SUPPLIER");
+        var supplierUser = supplierUserRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Supplier account not found"));
+        return purchaseOrderRepository.findByIdAndSupplier_Id(
+                        poId, supplierUser.getSupplier().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found"));
+    }
+
+    private void notifyRole(
+            PurchaseOrder po, String role, String type, String title, String message) {
+        notificationService.notifyRole(
+                role, type, title, message, po.getRequisition().getId());
     }
 
     // 3. Cancel PO: CREATED / SENT / CONFIRMED -> CANCELLED
@@ -312,22 +332,22 @@ public class PurchaseOrderLifecycleService {
             Long userId,
             List<ReceiptLine> receiptLines) {
 
-        PurchaseOrder po = getPurchaseOrder(poId);
-
-        if (userAccessService.hasRole(userId, "SUPPLIER")) {
-
-            var supplierUser = supplierUserRepository.findByUserId(userId)
-                    .orElseThrow(() -> new InvalidRequestStateException(
-                            "Supplier account is not linked to a supplier"));
-
-            if (!supplierUser.getSupplier().getId().equals(po.getSupplier().getId())) {
-                throw new InvalidRequestStateException(
-                        "You are not authorized to update this purchase order");
-            }
-
+        boolean supplier = userAccessService.hasRole(userId, "SUPPLIER");
+        PurchaseOrder po;
+        if (supplier) {
+            po = getSupplierOrder(poId, userId);
         } else {
             userAccessService.requireAnyRole(
                     userId, "PROCUREMENT_OFFICER", "ADMIN");
+            po = getPurchaseOrder(poId);
+        }
+
+        if (supplier) {
+            if (po.getStatus() != PoStatus.DISPATCHED
+                    && po.getStatus() != PoStatus.PARTIALLY_DELIVERED) {
+                throw new InvalidRequestStateException(
+                        "A supplier can record deliveries only after dispatch");
+            }
         }
 
         if (po.getStatus() != PoStatus.CONFIRMED
@@ -403,6 +423,10 @@ public class PurchaseOrderLifecycleService {
                 "PURCHASE_ORDER", po.getId(), "PO_RECEIPT", actorId,
                 "Goods receipt recorded. Status: " + po.getStatus());
 
+        notifyRole(po, "PROCUREMENT_OFFICER", "PO_RECEIPT",
+                "Supplier recorded delivery",
+                "Delivery recorded for purchase order " + po.getPoNumber()
+                        + ". Current status: " + po.getStatus());
         notifyRequester(po, "PO_RECEIPT",
                 "Goods received",
                 "Goods received for purchase order " + po.getPoNumber()

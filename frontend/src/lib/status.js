@@ -15,7 +15,7 @@ const STATUSES = {
   // Purchase orders
   CREATED: ["Created", "#E3E8F0", "#26385A"],
   SENT: ["Sent", "#E3E8F0", "#26385A"],
-  CONFIRMED: ["Confirmed", "#E3E8F0", "#26385A"],
+  CONFIRMED: ["Accepted", "#E3E8F0", "#26385A"],
   PROCESSING: ["Processing", "#FCEFD9", "#8A5410"],
   DISPATCHED: ["Dispatched", "#E3E8F0", "#26385A"],
   PARTIALLY_DELIVERED: ["Partially delivered", "#FCEFD9", "#8A5410"],

@@ -68,12 +68,14 @@ through `useCurrentUser()`. An expired or invalid token returns the user to
 sign-in; if the server is unavailable it shows "Can't reach the server".
 If login returns `otpRequired: true` and a `challengeId`, the page asks for a
 6-digit code and posts `{ "challengeId": "...", "code": "..." }` to
-`POST /api/auth/verify-otp`. Keep the backend option disabled until that
-verification endpoint is available.
+`POST /api/auth/verify-otp`. It also supports the server-enforced resend
+cooldown and expiry timer, plus password reset at `/forgot-password`.
 
 The sign-in page includes selectable demo accounts (all use `Demo@123`).
 Supplier accounts are directed to `/supplier/orders` in a supplier-only shell;
-they use `GET /api/supplier/orders` and do not see staff menus.
+they use `GET /api/supplier/orders`, can open order details and update
+fulfillment status, and do not see staff menus. Their **My catalog** page reads
+and updates only their own products.
 
 ## Pages and roles
 
@@ -90,7 +92,7 @@ the backend checks the same roles again on every API call.
 | Suppliers | `/suppliers` | Procurement, Finance, Admin | Shahiti |
 | Reports | `/reports` | Manager, Procurement, Finance, Admin | Tejas |
 | Audit Log | `/audit-log` | Finance, Admin | Amar |
-| Supplier Orders | `/supplier/orders` | Supplier | Tejas |
+| Supplier portal | `/supplier/orders`, `/supplier/orders/:id`, `/supplier/catalog` | Supplier | Tejas |
 
 The search box in the top bar sends `PO-…` numbers to `/purchase-orders?q=` and
 anything else to `/requisitions?q=`. The bell next to it shows the unread

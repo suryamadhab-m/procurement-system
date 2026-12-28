@@ -30,6 +30,7 @@ class PurchaseOrderLifecycleServiceTest {
     @Autowired PurchaseOrderService purchaseOrderService;
     @Autowired RequisitionService requisitionService;
     @Autowired SupplierEvaluationService evaluationService;
+    @Autowired SupplierOrdersService supplierOrdersService;
 
     @Autowired PurchaseOrderRepository purchaseOrderRepository;
     @Autowired PurchaseRequisitionRepository requisitionRepository;
@@ -185,6 +186,39 @@ class PurchaseOrderLifecycleServiceTest {
     }
 
     @Test
+    void supplierCanCompleteOrderFlowAndCannotDispatchBeforeProcessing() {
+        PurchaseOrderResponse created = createPo(5);
+        Long poId = created.getId();
+        Long supplierId = supplierUserId();
+        Long itemId = poItemId(poId);
+
+        lifecycleService.sendPo(poId, procurementUserId());
+
+        assertThrows(InvalidRequestStateException.class,
+                () -> supplierOrdersService.dispatch(supplierId, poId, "TRACK-123"));
+
+        supplierOrdersService.accept(supplierId, poId);
+        PurchaseOrder accepted = purchaseOrderRepository.findById(poId).orElseThrow();
+        assertThat(accepted.getStatus()).isEqualTo(PoStatus.CONFIRMED);
+        assertThat(accepted.getSupplierConfirmedAt()).isNotNull();
+
+        supplierOrdersService.startProcessing(supplierId, poId);
+        supplierOrdersService.dispatch(supplierId, poId, "TRACK-123");
+        assertThat(purchaseOrderRepository.findById(poId).orElseThrow().getStatus())
+                .isEqualTo(PoStatus.DISPATCHED);
+
+        supplierOrdersService.recordDeliveries(
+                supplierId, poId, List.of(receipt(itemId, 2)));
+        assertThat(purchaseOrderRepository.findById(poId).orElseThrow().getStatus())
+                .isEqualTo(PoStatus.PARTIALLY_DELIVERED);
+
+        supplierOrdersService.recordDeliveries(
+                supplierId, poId, List.of(receipt(itemId, 3)));
+        assertThat(purchaseOrderRepository.findById(poId).orElseThrow().getStatus())
+                .isEqualTo(PoStatus.DELIVERED);
+    }
+
+    @Test
     void rejectsReceiptQuantityGreaterThanOrderedQuantity() {
         PurchaseOrderResponse created = createPo(5);
         Long poId = created.getId();
@@ -309,7 +343,7 @@ class PurchaseOrderLifecycleServiceTest {
         lifecycleService.confirmPo(poId, procurementUserId());
 
         assertThrows(
-                InvalidRequestStateException.class,
+                ResourceNotFoundException.class,
                 () -> lifecycleService.startProcessing(
                         poId, anotherSupplierUserId()
                 )
