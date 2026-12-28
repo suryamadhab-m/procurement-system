@@ -8,7 +8,6 @@ import {
   submitRequisition,
 } from "../api/requisitions";
 import { useToast } from "../components/ui/toastContext";
-import { useCurrentUser } from "../components/layout/userContext";
 import { formatINR } from "../lib/format";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
@@ -25,7 +24,6 @@ const UNITS = ["NOS", "KG", "MTR", "LTR", "BOX", "PCS", "SET"];
 export default function RequisitionNew() {
   const navigate = useNavigate();
   const showToast = useToast();
-  const me = useCurrentUser();
 
   // Master data
   const [departments, setDepartments] = useState([]);
@@ -276,19 +274,6 @@ export default function RequisitionNew() {
     })),
   });
 
-  // Check current user
-  const getCurrentUserId = () => {
-    if (!me?.id) {
-      showToast(
-        "Current user not found. Please log in again.",
-        "error"
-      );
-      return null;
-    }
-
-    return me.id;
-  };
-
   // Save draft
   const handleSaveDraft = async () => {
     const err = validateForm();
@@ -298,22 +283,13 @@ export default function RequisitionNew() {
       return;
     }
 
-    const userId = getCurrentUserId();
-    if (!userId) return;
-
     setSubmitting(true);
     setSubmitMode("draft");
 
     try {
       const data = buildPayload();
 
-      console.log("Creating requisition:", {
-        userId,
-        payload: data,
-      });
-
-      // Pass both user ID and payload
-      const created = await createRequisition(userId, data);
+      const created = await createRequisition(data);
 
       showToast("Draft saved successfully");
 
@@ -336,28 +312,17 @@ export default function RequisitionNew() {
       return;
     }
 
-    const userId = getCurrentUserId();
-    if (!userId) return;
-
     setSubmitting(true);
     setSubmitMode("submit");
 
     try {
       const data = buildPayload();
 
-      console.log("Creating requisition:", {
-        userId,
-        payload: data,
-      });
-
       // Step 1: Create draft
-      const created = await createRequisition(userId, data);
+      const created = await createRequisition(data);
 
       // Step 2: Submit draft for approval
-      const submitted = await submitRequisition(
-        userId,
-        created.id
-      );
+      const submitted = await submitRequisition(created.id);
 
       showToast("Requisition submitted for approval");
 

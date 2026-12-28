@@ -40,7 +40,7 @@ export default function Requisitions() {
   useEffect(() => {
     if (!me) return;
     setLoading(true);
-    listRequisitions(me.id, statusFilter || undefined)
+    listRequisitions(statusFilter || undefined)
       .then((data) => setRows(data ?? []))
       .catch((err) => showToast(errorMessage(err), "error"))
       .finally(() => setLoading(false));

@@ -46,9 +46,7 @@ export default function NotificationBell({ userId }) {
     if (!userId) return;
 
     try {
-      const res = await api.get("/notifications/unread-count", {
-        headers: { "X-User-Id": userId },
-      });
+      const res = await api.get("/notifications/unread-count");
 
       const result = unwrap(res);
 
@@ -76,9 +74,7 @@ export default function NotificationBell({ userId }) {
     setLoading(true);
 
     try {
-      const res = await api.get("/notifications", {
-        headers: { "X-User-Id": userId },
-      });
+      const res = await api.get("/notifications");
 
       setNotifications(
         (unwrap(res) ?? []).map((n) => ({ ...n, read: n.isRead })),
@@ -93,9 +89,7 @@ export default function NotificationBell({ userId }) {
   // mark a notification as read
   const markAsRead = async (id) => {
     try {
-      await api.patch(`/notifications/${id}/read`, null, {
-        headers: { "X-User-Id": userId },
-      });
+      await api.patch(`/notifications/${id}/read`);
 
       setNotifications((prev) =>
         prev.map((notification) =>

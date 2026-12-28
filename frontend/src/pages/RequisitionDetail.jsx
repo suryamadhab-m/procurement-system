@@ -43,7 +43,7 @@ export default function RequisitionDetail() {
   useEffect(() => {
     if (!me) return;
     setLoading(true);
-    Promise.all([getRequisition(me.id, Number(id)), getApprovalHistory(Number(id))])
+    Promise.all([getRequisition(Number(id)), getApprovalHistory(Number(id))])
       .then(([req, history]) => {
         setRequisition(req);
         setSteps(history || []);
@@ -59,7 +59,7 @@ export default function RequisitionDetail() {
   const handleSubmit = async () => {
     setBusy(true);
     try {
-      const updated = await submitRequisition(me.id, Number(id));
+      const updated = await submitRequisition(Number(id));
       setRequisition(updated);
       showToast("Requisition submitted for approval");
       reloadSteps();
@@ -73,7 +73,7 @@ export default function RequisitionDetail() {
   const handleCancel = async () => {
     setBusy(true);
     try {
-      const updated = await cancelRequisition(me.id, Number(id));
+      const updated = await cancelRequisition(Number(id));
       setRequisition(updated);
       setShowCancel(false);
       showToast("Requisition cancelled");

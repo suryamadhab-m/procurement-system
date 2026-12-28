@@ -93,7 +93,18 @@ If a secret is ever pushed: change it immediately (a new `JWT_SECRET` makes ever
 - All controller tests sign in with real tokens through the `TestTokens` helper (`tokens.bearer(userId)`).
 - `Milestone4SchemaTest`: supplier logins exist, are linked to their supplier and have the demo password.
 
-## Coming in Milestone 4
+## Optional email OTP
 
-- **Email OTP:** after the password, a 6-digit code is emailed (Mailpit in the demo); valid 5 minutes, 5 tries, resend after 30 seconds. Plus "Forgot password" with a code.
+- The frontend supports an optional OTP step when login returns
+  `otpRequired: true` and a `challengeId`. It sends the 6-digit code and
+  challenge ID to `POST /api/auth/verify-otp`.
+- Keep OTP disabled until the backend verification endpoint and email delivery
+  flow are available. The current login endpoint continues to issue a JWT
+  directly when OTP is disabled.
+
+The backend must enforce the OTP lifetime, attempt limit and resend cooldown;
+the screen does not replace those checks.
+
+## Remaining Milestone 4 work
+
 - **Role rules on every controller** (`@PreAuthorize`), so a wrong role is stopped before the service runs.
