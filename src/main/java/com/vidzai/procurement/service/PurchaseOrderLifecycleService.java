@@ -424,7 +424,7 @@ public class PurchaseOrderLifecycleService {
                 "Goods receipt recorded. Status: " + po.getStatus());
 
         notifyRole(po, "PROCUREMENT_OFFICER", "PO_RECEIPT",
-                "Supplier recorded delivery",
+                "Purchase order delivery recorded",
                 "Delivery recorded for purchase order " + po.getPoNumber()
                         + ". Current status: " + po.getStatus());
         notifyRequester(po, "PO_RECEIPT",
