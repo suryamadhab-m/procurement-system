@@ -8,6 +8,8 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import StatusBadge from "../components/ui/StatusBadge";
 import { useToast } from "../components/ui/toastContext";
+import { useCurrentUser } from "../components/layout/userContext";
+import ExitRequestsPanel from "../components/suppliers/ExitRequestsPanel";
 
 const emptyForm = {
   legalName: "",
@@ -35,6 +37,8 @@ const emptyCatalogForm = {
 
 export default function Suppliers() {
   const toast = useToast();
+  const me = useCurrentUser();
+  const isAdmin = Boolean(me?.roles?.includes("ADMIN"));
 
   const [suppliers, setSuppliers] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -253,16 +257,21 @@ export default function Suppliers() {
     }
   };
 
+  // Procurement registers, suspends and blacklists. Only Admin approves (makes a supplier ACTIVE) or rejects a new one.
   const renderActions = (supplier) => {
     if (supplier.status === "PENDING_VERIFICATION") {
+      if (!isAdmin) {
+        return <span className="text-sm text-muted">Waiting for admin approval</span>;
+      }
       return (
-          <Button
-              size="sm"
-              icon={CheckCircle}
-              onClick={() => openStatusAction(supplier, "ACTIVE")}
-          >
-            Verify
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button icon={CheckCircle} onClick={() => openStatusAction(supplier, "ACTIVE")}>
+              Approve
+            </Button>
+            <Button variant="danger" icon={Ban} onClick={() => openStatusAction(supplier, "BLACKLISTED")}>
+              Reject
+            </Button>
+          </div>
       );
     }
 
@@ -290,12 +299,11 @@ export default function Suppliers() {
     if (supplier.status === "SUSPENDED") {
       return (
           <div className="flex flex-wrap gap-2">
-            <Button
-                icon={CheckCircle}
-                onClick={() => openStatusAction(supplier, "ACTIVE")}
-            >
-              Verify
-            </Button>
+            {isAdmin && (
+                <Button icon={CheckCircle} onClick={() => openStatusAction(supplier, "ACTIVE")}>
+                  Reactivate
+                </Button>
+            )}
             <Button
                 variant="danger"
                 icon={Ban}
@@ -307,7 +315,28 @@ export default function Suppliers() {
       );
     }
 
+    if (supplier.status === "INACTIVE") {
+      return isAdmin ? (
+          <Button variant="secondary" icon={CheckCircle} onClick={() => openStatusAction(supplier, "ACTIVE")}>
+            Re-onboard
+          </Button>
+      ) : (
+          <span className="text-sm text-muted">Partnership ended</span>
+      );
+    }
+
     return <span className="text-sm text-muted">No actions</span>;
+  };
+
+  const actionTitle = () => {
+    if (!selectedSupplier) return "";
+    if (actionStatus === "ACTIVE") {
+      if (selectedSupplier.status === "PENDING_VERIFICATION") return "Approve Supplier";
+      if (selectedSupplier.status === "INACTIVE") return "Re-onboard Supplier";
+      return "Reactivate Supplier";
+    }
+    if (actionStatus === "SUSPENDED") return "Suspend Supplier";
+    return selectedSupplier.status === "PENDING_VERIFICATION" ? "Reject Supplier" : "Blacklist Supplier";
   };
 
   const renderRating = (rating) => {
@@ -357,7 +386,21 @@ export default function Suppliers() {
           >
             Catalog
           </button>
+
+          <button
+              type="button"
+              onClick={() => setActiveTab("exits")}
+              className={`px-4 py-3 text-sm font-semibold ${
+                  activeTab === "exits"
+                      ? "border-b-2 border-ink text-ink"
+                      : "text-muted"
+              }`}
+          >
+            Exit requests
+          </button>
         </div>
+
+        {activeTab === "exits" && <ExitRequestsPanel canDecide={isAdmin} onChanged={loadData} />}
 
         {activeTab === "suppliers" && (
         <Card>
@@ -791,11 +834,7 @@ export default function Suppliers() {
               <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold text-ink">
-                    {actionStatus === "ACTIVE"
-                        ? "Verify Supplier"
-                        : actionStatus === "SUSPENDED"
-                            ? "Suspend Supplier"
-                            : "Blacklist Supplier"}
+                    {actionTitle()}
                   </h2>
                   <button
                       type="button"

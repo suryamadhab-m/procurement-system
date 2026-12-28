@@ -17,7 +17,7 @@ import java.util.Map;
 @Service
 public class SystemStatusService {
 
-    /** All 22 tables defined in schema.sql (19 + 3 added in Milestone 4). */
+    /** All 25 tables defined in schema.sql (19 + 3 added in Milestone 4 + 3 in Milestone 5). */
     public static final List<String> EXPECTED_TABLES = List.of(
             "roles", "departments", "users", "user_roles",
             "categories", "suppliers", "supplier_categories",
@@ -25,7 +25,8 @@ public class SystemStatusService {
             "approval_rules", "budgets", "purchase_requisitions", "requisition_items", "approval_steps",
             "purchase_orders", "po_items", "po_status_history", "supplier_performance",
             "audit_logs", "notifications",
-            "purchase_requests");
+            "purchase_requests",
+            "supplier_exit_requests", "complaints", "invoices");
 
     private final DataSource dataSource;
     private final JdbcTemplate jdbcTemplate;

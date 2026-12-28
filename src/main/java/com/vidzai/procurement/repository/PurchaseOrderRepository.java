@@ -28,6 +28,9 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     /** For the supplier's menu badge: orders sent to them and not yet accepted. */
     long countBySupplier_IdAndStatus(Long supplierId, PoStatus status);
 
+    /** Open orders of a supplier, e.g. before it may end the partnership. */
+    long countBySupplier_IdAndStatusIn(Long supplierId, java.util.Collection<PoStatus> statuses);
+
     /** Used to build the next number, e.g. PO-2026-00007. */
     long countByPoNumberStartingWith(String prefix);
 

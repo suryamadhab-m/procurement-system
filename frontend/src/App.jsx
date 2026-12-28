@@ -16,6 +16,11 @@ import SupplierOrders from "./pages/SupplierOrders";
 import SupplierOrderDetail from "./pages/SupplierOrderDetail";
 import SupplierCatalog from "./pages/SupplierCatalog";
 import ForgotPassword from "./pages/ForgotPassword";
+import Complaints from "./pages/Complaints";
+import Payments from "./pages/Payments";
+import RolesAccess from "./pages/RolesAccess";
+import SupplierInvoices from "./pages/SupplierInvoices";
+import SupplierPartnership from "./pages/SupplierPartnership";
 
 export default function App() {
   return (
@@ -36,9 +41,15 @@ export default function App() {
         <Route path="/suppliers" element={<Suppliers />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/audit-log" element={<AuditLog />} />
+        <Route path="/payments" element={<Payments />} />
+        <Route path="/complaints" element={<Complaints />} />
+        <Route path="/roles" element={<RolesAccess />} />
         <Route path="/supplier/orders" element={<SupplierOrders />} />
         <Route path="/supplier/orders/:id" element={<SupplierOrderDetail />} />
         <Route path="/supplier/catalog" element={<SupplierCatalog />} />
+        <Route path="/supplier/invoices" element={<SupplierInvoices />} />
+        <Route path="/supplier/complaints" element={<Complaints />} />
+        <Route path="/supplier/partnership" element={<SupplierPartnership />} />
       </Route>
 
       {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}

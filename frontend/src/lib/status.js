@@ -30,9 +30,21 @@ const STATUSES = {
 
   // Suppliers
   ACTIVE: ["Active", "#DCEFE3", "#14532D"],
-  PENDING_VERIFICATION: ["Pending verification", "#FCEFD9", "#8A5410"],
+  PENDING_VERIFICATION: ["Waiting for admin approval", "#FCEFD9", "#8A5410"],
   SUSPENDED: ["Suspended", "#F4DCD6", "#7A1F12"],
   BLACKLISTED: ["Blacklisted", "#1B2433", "#FFFFFF"],
+  INACTIVE: ["Partnership ended", "#E5E7EB", "#1F2937"],
+
+  // Exit requests
+  WITHDRAWN: ["Withdrawn", "#EFE9DD", "#4A4436"],
+
+  // Complaints
+  OPEN: ["Open", "#F4DCD6", "#7A1F12"],
+  IN_PROGRESS: ["In progress", "#FCEFD9", "#8A5410"],
+  RESOLVED: ["Resolved", "#DCEFE3", "#14532D"],
+
+  // Invoices
+  PAID: ["Paid", "#DCEFE3", "#14532D"],
 };
 
 // statusInfo("PARTIALLY_DELIVERED") -> { label: "Partially delivered", bg: "#FCEFD9", fg: "#8A5410" }
