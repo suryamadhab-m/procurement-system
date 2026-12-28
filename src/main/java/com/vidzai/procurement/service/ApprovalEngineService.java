@@ -1,12 +1,14 @@
 package com.vidzai.procurement.service;
 
 import com.vidzai.procurement.entity.*;
+import com.vidzai.procurement.event.RequisitionApprovedEvent;
 import com.vidzai.procurement.exception.BadRequestException;
 import com.vidzai.procurement.exception.ForbiddenActionException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
 import com.vidzai.procurement.repository.ApprovalRuleRepository;
 import com.vidzai.procurement.repository.ApprovalStepRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,7 @@ import java.util.*;
  * The first needed level becomes PENDING, later ones WAITING, unneeded ones SKIPPED.
  *
  * approve() moves to the next level, or finishes as APPROVED (budget committed).
+ * On final approval it publishes RequisitionApprovedEvent (Milestone 4: automatic PO).
  * reject() and returnForChanges() need a comment and close the remaining levels.
  */
 @Service
@@ -48,19 +51,22 @@ public class ApprovalEngineService {
     private final BudgetService budgetService;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;          // Milestone 4
 
     public ApprovalEngineService(ApprovalRuleRepository ruleRepository,
                                  ApprovalStepRepository stepRepository,
                                  UserAccessService userAccessService,
                                  BudgetService budgetService,
                                  AuditLogService auditLogService,
-                                 NotificationService notificationService) {
+                                 NotificationService notificationService,
+                                 ApplicationEventPublisher eventPublisher) {
         this.ruleRepository = ruleRepository;
         this.stepRepository = stepRepository;
         this.userAccessService = userAccessService;
         this.budgetService = budgetService;
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     // ------------------------------------------------------------------ start
@@ -167,6 +173,8 @@ public class ApprovalEngineService {
             notificationService.notifyUser(requisition.getRequester().getId(), "REQUISITION_APPROVED",
                     "Approved: " + requisition.getPrNumber(),
                     "Your requisition \"" + requisition.getTitle() + "\" is fully approved.", requisition.getId());
+            // Milestone 4: the automatic PO listens to this and runs after this transaction commits
+            eventPublisher.publishEvent(new RequisitionApprovedEvent(requisition.getId(), userId));
         }
         return step;
     }
