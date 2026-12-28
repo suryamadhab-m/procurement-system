@@ -17,7 +17,8 @@ Authorization: Bearer <token>
 | `401` | No token, an expired or forged token, a wrong password or a wrong code |
 | `403` | Signed in, but the role is not allowed |
 | `404` | Not found, or the record belongs to another supplier |
-| `400` | Bad input, or an action that the current status doesn't allow |
+| `400` | Bad input (missing or invalid fields), or a resend within 30 seconds |
+| `409` | An action that the current status doesn't allow (e.g. dispatching before processing) |
 
 Swagger UI with all endpoints: <http://localhost:8080/swagger-ui.html>. Click **Authorize** and paste the token.
 
@@ -129,7 +130,23 @@ It lists open POs (`SENT`, `CONFIRMED`, `PROCESSING`, `DISPATCHED`, `PARTIALLY_D
 
 ---
 
-## 6. Role rules added in Milestone 4
+## 6. Menu count badges
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/notifications/counts` | `{ pendingApprovals, requisitionUpdates, purchaseOrderUpdates, newSupplierOrders }` for the signed-in user |
+| POST | `/api/notifications/seen?group=REQUISITIONS` (or `PURCHASE_ORDERS`) | Marks that page's updates as read and returns the new counts |
+
+- `pendingApprovals`: approval steps waiting for this user (red badge on **Approvals**).
+- `requisitionUpdates`: unread `REQUISITION_*` notifications (amber badge on **Requisitions**).
+- `purchaseOrderUpdates`: unread `PO_*`, `SUPPLIER_PO_*` and `AUTO_PO_*` notifications (amber badge on **Purchase Orders**; employees see it on Requisitions).
+- `newSupplierOrders`: for a supplier, its POs still `SENT` (red badge on **My orders**).
+
+The frontend refreshes the counts every 30 seconds, after every save, and on each page change.
+
+---
+
+## 7. Role rules added in Milestone 4
 
 | Area | Allowed roles |
 |---|---|
@@ -144,7 +161,7 @@ See [security.md](security.md) for sign-in, tokens and secrets.
 
 ---
 
-## 7. Try it
+## 8. Try it
 
 - **Postman:** [`postman/m4/Milestone-4.postman_collection.json`](../../postman/m4/README.md) runs the full flow (68 requests). Result: [107/107 passed](../../postman/results/m4-run-summary.png).
 - **Swagger:** <http://localhost:8080/swagger-ui.html>
