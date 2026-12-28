@@ -1,43 +1,30 @@
-
 {
   "info": {
     "_postman_id": "m4-procurement-collection",
     "name": "Procurement System - Milestone 4",
-    "description": "End-to-end API testing for Milestone 4: authentication, OTP, requisitions, automatic purchase orders, supplier portal, email notifications, live dashboard and security.",
+    "description": "End-to-end run of Milestone 4: email OTP sign-in, requisition and 3-level approval, automatic supplier selection and PO, supplier email, supplier portal (accept, processing, dispatch, deliveries), live dashboard, role security, OTP rules and password reset. Needs the backend on :8080 and Mailpit on :8025. Run the whole collection in order. Demo data only.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "activeToken",
-      "value": ""
-    },
-    {
-      "key": "activeEmail",
-      "value": "rahul.sharma@demo.local"
-    }
-  ],
   "item": [
     {
-      "name": "00 - Authentication and OTP",
+      "name": "0. Sign in with email OTP",
+      "description": "Each user signs in with password, the code is read from Mailpit, and the JWT is saved.",
       "item": [
         {
-          "name": "01 - Login - Request OTP",
+          "name": "0.0 Backend and database are up",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{activeEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
-            },
+            "method": "GET",
+            "header": [],
             "url": {
-              "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "raw": "{{baseUrl}}/api/system/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "system",
+                "status"
+              ]
             }
           },
           "event": [
@@ -46,27 +33,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Login request accepted', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "const data = json.data || json;",
-                  "pm.test('OTP challenge returned', function () {",
-                  "    pm.expect(data.challengeId).to.exist;",
-                  "});",
-                  "if (data.challengeId) {",
-                  "    pm.environment.set('challengeId', data.challengeId);",
-                  "}",
-                  "if (data.otpRequired === false && data.token) {",
-                  "    pm.environment.set('activeToken', data.token);",
-                  "}"
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
                 ]
               }
             }
           ]
         },
         {
-          "name": "02 - Verify OTP - Complete Login",
+          "name": "0.1.1 Rahul (employee) signs in (password)",
           "request": {
             "method": "POST",
             "header": [
@@ -75,52 +49,146 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"rahulToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"rahulToken\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.1.2 Read Rahul (employee)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"rahulToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Rahul (employee)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"rahulEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.1.3 Rahul (employee) enters the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/verify-otp",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "verify-otp"]
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"rahulToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('OTP verification successful', function () {",
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
                   "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
                   "});",
-                  "const json = pm.response.json();",
-                  "const data = json.data || json;",
-                  "pm.test('JWT token returned', function () {",
-                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
-                  "});",
-                  "if (data.token) {",
-                  "    pm.environment.set('activeToken', data.token);",
-                  "    const email = pm.environment.get('activeEmail');",
-                  "    const tokenKey = {",
-                  "        'rahul.sharma@demo.local': 'rahulToken',",
-                  "        'anita.rao@demo.local': 'anitaToken',",
-                  "        'vikram.das@demo.local': 'vikramToken',",
-                  "        'neha.gupta@demo.local': 'nehaToken',",
-                  "        'admin@demo.local': 'adminToken',",
-                  "        'sales@apexit.demo.local': 'apexToken',",
-                  "        'sales@zenith.demo.local': 'zenithToken'",
-                  "    }[email];",
-                  "    if (tokenKey) pm.environment.set(tokenKey, data.token);",
-                  "}",
-                  "pm.environment.unset('otpCode');"
+                  "pm.collectionVariables.set(\"rahulToken\", pm.response.json().data.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "03 - Resend OTP",
+          "name": "0.2.1 Anita (manager) signs in (password)",
           "request": {
             "method": "POST",
             "header": [
@@ -129,14 +197,20 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/resend-otp",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "resend-otp"]
+              "raw": "{\n  \"email\": \"{{anitaEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
             }
           },
           "event": [
@@ -145,13 +219,18 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('OTP resend request accepted', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "const data = json.data || json;",
-                  "if (data.challengeId) {",
-                  "    pm.environment.set('challengeId', data.challengeId);",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"anitaToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"anitaToken\", data.token);",
                   "}"
                 ]
               }
@@ -159,7 +238,54 @@
           ]
         },
         {
-          "name": "04 - Forgot Password - Request Reset OTP",
+          "name": "0.2.2 Read Anita (manager)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"anitaToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Anita (manager)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"anitaEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2.3 Anita (manager) enters the code",
           "request": {
             "method": "POST",
             "header": [
@@ -168,32 +294,49 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{activeEmail}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/forgot-password",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "forgot-password"]
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"anitaToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Forgot-password response is successful', function () {",
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
                   "    pm.response.to.have.status(200);",
-                  "});"
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"anitaToken\", pm.response.json().data.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "05 - Reset Password",
+          "name": "0.3.1 Vikram (procurement) signs in (password)",
           "request": {
             "method": "POST",
             "header": [
@@ -202,14 +345,20 @@
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{activeEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/reset-password",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "reset-password"]
+              "raw": "{\n  \"email\": \"{{vikramEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
             }
           },
           "event": [
@@ -218,28 +367,592 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Password reset successful', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});"
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"vikramToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"vikramToken\", data.token);",
+                  "}"
                 ]
               }
             }
           ]
         },
         {
-          "name": "06 - Get Current User",
+          "name": "0.3.2 Read Vikram (procurement)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"vikramToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Vikram (procurement)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"vikramEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.3.3 Vikram (procurement) enters the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"vikramToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"vikramToken\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.4.1 Neha (finance) signs in (password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{nehaEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"nehaToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"nehaToken\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.4.2 Read Neha (finance)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"nehaToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Neha (finance)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"nehaEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.4.3 Neha (finance) enters the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"nehaToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"nehaToken\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.5.1 Apex IT (supplier) signs in (password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{apexEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"apexToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"apexToken\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.5.2 Read Apex IT (supplier)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"apexToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Apex IT (supplier)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"apexEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.5.3 Apex IT (supplier) enters the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"apexToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"apexToken\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.6.1 Zenith (supplier) signs in (password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{zenithEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.unset(\"zenithToken\");",
+                  "if (data.otpRequired) {",
+                  "    pm.test(\"OTP is required and no token is given yet\", function () {",
+                  "        pm.expect(data.challengeId).to.be.a(\"string\");",
+                  "        pm.expect(data.token).to.be.undefined;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"challengeId\", data.challengeId);",
+                  "} else {",
+                  "    // OTP switched off (OTP_ENABLED=false): the token comes straight away",
+                  "    pm.collectionVariables.set(\"zenithToken\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.6.2 Read Zenith (supplier)'s code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"zenithToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "const to = (message.To || []).map((a) => a.Address.toLowerCase());",
+                  "pm.test(\"The email went to Zenith (supplier)\", function () {",
+                  "    pm.expect(to).to.include(pm.collectionVariables.get(\"zenithEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.6.3 Zenith (supplier) enters the code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"zenithToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"zenithToken\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Request, approvals and automatic PO",
+      "description": "",
+      "item": [
+        {
+          "name": "1.1 Find the IT Hardware category",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{activeToken}}"
+                "value": "Bearer {{rahulToken}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "me"]
+              "raw": "{{baseUrl}}/api/master/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "master",
+                "categories"
+              ]
             }
           },
           "event": [
@@ -248,14 +961,515 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Current-user endpoint returns 200', function () {",
-                  "    pm.response.to.have.status(200);",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "const list = Array.isArray(body) ? body : body.data;",
+                  "const category = list.find((c) => c.code === \"IT_HW\");",
+                  "pm.test(\"IT_HW category exists\", function () { pm.expect(category).to.exist; });",
+                  "if (category) pm.collectionVariables.set(\"categoryId\", String(category.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Rahul raises a request for 2 laptops",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"M4 Postman - laptops for the project team\",\n  \"justification\": \"Postman end-to-end test of the Milestone 4 automatic flow.\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"priority\": \"MEDIUM\",\n  \"items\": [\n    {\n      \"itemName\": \"Laptop\",\n      \"specification\": \"14 inch, 16 GB RAM\",\n      \"quantity\": 2,\n      \"unit\": \"NOS\",\n      \"estimatedUnitPrice\": 50000\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 and a draft is created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"DRAFT\");",
                   "});",
-                  "const json = pm.response.json();",
-                  "const data = json.data || json;",
-                  "pm.test('User details returned', function () {",
-                  "    pm.expect(data.email).to.exist;",
-                  "    pm.expect(data.roles).to.exist;",
+                  "const r = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"requisitionId\", String(r.id));",
+                  "pm.collectionVariables.set(\"prNumber\", r.prNumber);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Rahul submits it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and it waits for the manager\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"PENDING_MANAGER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4.1 Anita (manager) finds it in pending approvals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anitaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const step = pm.response.json().data.find(",
+                  "    (s) => Number(s.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "pm.test(\"The request is in Anita (manager)'s queue\", function () { pm.expect(step).to.exist; });",
+                  "if (step) pm.collectionVariables.set(\"stepId\", String(step.stepId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4.2 Anita (manager) approves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anitaToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/{{stepId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "{{stepId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Approved in the M4 Postman run\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and the request moves to PENDING_PROCUREMENT\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_PROCUREMENT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5.1 Vikram (procurement) finds it in pending approvals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const step = pm.response.json().data.find(",
+                  "    (s) => Number(s.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "pm.test(\"The request is in Vikram (procurement)'s queue\", function () { pm.expect(step).to.exist; });",
+                  "if (step) pm.collectionVariables.set(\"stepId\", String(step.stepId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5.2 Vikram (procurement) approves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/{{stepId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "{{stepId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Approved in the M4 Postman run\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and the request moves to PENDING_FINANCE\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"PENDING_FINANCE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6.1 Neha (finance) finds it in pending approvals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{nehaToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const step = pm.response.json().data.find(",
+                  "    (s) => Number(s.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "pm.test(\"The request is in Neha (finance)'s queue\", function () { pm.expect(step).to.exist; });",
+                  "if (step) pm.collectionVariables.set(\"stepId\", String(step.stepId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6.2 Neha (finance) approves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{nehaToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvals/{{stepId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvals",
+                "{{stepId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comments\": \"Approved in the M4 Postman run\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and the request moves to APPROVED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.requisitionStatus).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.7 The request is converted to a PO automatically",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions/{{requisitionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions",
+                "{{requisitionId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is CONVERTED_TO_PO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"CONVERTED_TO_PO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.8 Vikram finds the automatic PO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const po = pm.response.json().data.find(",
+                  "    (p) => Number(p.requisitionId) === Number(pm.collectionVariables.get(\"requisitionId\")));",
+                  "pm.test(\"A PO exists for this request\", function () { pm.expect(po).to.exist; });",
+                  "if (po) {",
+                  "    pm.collectionVariables.set(\"poId\", String(po.id));",
+                  "    pm.collectionVariables.set(\"poNumber\", po.poNumber);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.9 The PO was created and sent by the system",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const po = pm.response.json().data;",
+                  "pm.test(\"Auto-generated, SENT, with a selection score\", function () {",
+                  "    pm.expect(po.autoGenerated).to.eql(true);",
+                  "    pm.expect(po.status).to.eql(\"SENT\");",
+                  "    pm.expect(Number(po.selectionScore)).to.be.above(0);",
+                  "    pm.expect(po.selectionNote).to.include(\"price\");",
+                  "});",
+                  "pm.test(\"Totals include 18% GST\", function () {",
+                  "    pm.expect(Number(po.taxAmount)).to.be.closeTo(Number(po.subTotal) * 0.18, 0.01);",
+                  "    pm.expect(Number(po.grandTotal)).to.be.closeTo(Number(po.subTotal) + Number(po.taxAmount), 0.01);",
+                  "});",
+                  "pm.test(\"An expected delivery date is set\", function () { pm.expect(po.expectedDeliveryDate).to.be.a(\"string\"); });",
+                  "// The winning supplier signs in to the portal; the other one is used for the 404 check",
+                  "const apexWon = po.supplierCode === \"SUP-0001\";",
+                  "pm.collectionVariables.set(\"supplierToken\", pm.collectionVariables.get(apexWon ? \"apexToken\" : \"zenithToken\"));",
+                  "pm.collectionVariables.set(\"otherSupplierToken\", pm.collectionVariables.get(apexWon ? \"zenithToken\" : \"apexToken\"));",
+                  "pm.collectionVariables.set(\"poItemId\", String(po.items[0].id));",
+                  "console.log(\"Chosen supplier: \" + po.supplierName + \" (\" + po.selectionNote + \")\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.10 The supplier received the PO email (Mailpit)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/search?query={{poNumber}}",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{poNumber}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit search works\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"At least one email mentions the PO number\", function () {",
+                  "    pm.expect(pm.response.json().messages_count).to.be.above(0);",
                   "});"
                 ]
               }
@@ -263,6 +1477,1544 @@
           ]
         }
       ]
+    },
+    {
+      "name": "2. Supplier portal and live dashboard",
+      "description": "",
+      "item": [
+        {
+          "name": "2.1 Live dashboard: the new PO shows as SENT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/live-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "live-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const row = pm.response.json().data.orders.find((o) => o.poNumber === pm.collectionVariables.get(\"poNumber\"));",
+                  "",
+                  "pm.test(\"PO is listed as SENT with 0% progress\", function () {",
+                  "    pm.expect(row).to.exist;",
+                  "    pm.expect(row.status).to.eql(\"SENT\");",
+                  "    pm.expect(Number(row.progressPercent)).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Supplier sees the PO in its orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"The PO is in the supplier's list\", function () {",
+                  "    const ids = pm.response.json().data.map((o) => String(o.id));",
+                  "    pm.expect(ids).to.include(pm.collectionVariables.get(\"poId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Supplier opens the PO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and the order has its items\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.items).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Supplier accepts the order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is CONFIRMED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"CONFIRMED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 Supplier starts processing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}/processing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}",
+                "processing"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is PROCESSING\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"PROCESSING\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.6 Supplier dispatches with a tracking number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}/dispatch",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}",
+                "dispatch"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trackingReference\": \"TRK-POSTMAN-001\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200, DISPATCHED, tracking saved\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const o = pm.response.json().data;",
+                  "    pm.expect(o.status).to.eql(\"DISPATCHED\");",
+                  "    pm.expect(o.trackingReference).to.eql(\"TRK-POSTMAN-001\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.7 Live dashboard: shows DISPATCHED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/live-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "live-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const row = pm.response.json().data.orders.find((o) => o.poNumber === pm.collectionVariables.get(\"poNumber\"));",
+                  "",
+                  "pm.test(\"PO is listed as DISPATCHED\", function () {",
+                  "    pm.expect(row).to.exist;",
+                  "    pm.expect(row.status).to.eql(\"DISPATCHED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.8 Supplier delivers 1 of 2 laptops",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}/deliveries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}",
+                "deliveries"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    { \"poItemId\": {{poItemId}}, \"quantityReceived\": 1 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is PARTIALLY_DELIVERED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"PARTIALLY_DELIVERED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.9 Live dashboard: shows 50% delivered",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/live-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "live-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const row = pm.response.json().data.orders.find((o) => o.poNumber === pm.collectionVariables.get(\"poNumber\"));",
+                  "",
+                  "pm.test(\"PO is PARTIALLY_DELIVERED at 50%\", function () {",
+                  "    pm.expect(row).to.exist;",
+                  "    pm.expect(row.status).to.eql(\"PARTIALLY_DELIVERED\");",
+                  "    pm.expect(Number(row.progressPercent)).to.eql(50);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10 Supplier delivers the last laptop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}/deliveries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}",
+                "deliveries"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lines\": [\n    { \"poItemId\": {{poItemId}}, \"quantityReceived\": 1 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is DELIVERED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"DELIVERED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.11 Live dashboard: the delivered PO leaves the list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/live-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "live-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const row = pm.response.json().data.orders.find((o) => o.poNumber === pm.collectionVariables.get(\"poNumber\"));",
+                  "",
+                  "pm.test(\"Delivered PO is no longer a live order\", function () { pm.expect(row).to.be.undefined; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.12 Vikram sees the PO as DELIVERED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{vikramToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/purchase-orders/{{poId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "purchase-orders",
+                "{{poId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and status is DELIVERED\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.status).to.eql(\"DELIVERED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.13 Rahul was notified about the dispatch",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"A dispatch notification exists\", function () {",
+                  "    const list = pm.response.json().data;",
+                  "    const items = Array.isArray(list) ? list : (list.content || list.items || []);",
+                  "    pm.expect(items.some((n) => n.type === \"PO_DISPATCHED\")).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Security checks",
+      "description": "",
+      "item": [
+        {
+          "name": "3.1 No token is refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (not signed in)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 A forged token is refused",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer not.a.real.token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (bad token)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Wrong password is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"password\": \"Wrong@123\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (wrong password)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Employee cannot open the live dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/live-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "live-orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 (wrong role)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Employee cannot read the audit log",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit-logs?entityType=REQUISITION&entityId={{requisitionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "entityType",
+                  "value": "REQUISITION"
+                },
+                {
+                  "key": "entityId",
+                  "value": "{{requisitionId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 (Finance and Admin only)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Employee cannot use the supplier portal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{rahulToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 (suppliers only)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Supplier cannot see requisitions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{supplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requisitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requisitions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 (staff only)\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.8 Another supplier cannot open this PO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherSupplierToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/supplier/orders/{{poId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "supplier",
+                "orders",
+                "{{poId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 (not their order)\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. OTP rules and password reset",
+      "description": "",
+      "item": [
+        {
+          "name": "4.1 Rahul signs in again (new code)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and OTP is required\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.otpRequired).to.eql(true);",
+                  "});",
+                  "pm.collectionVariables.set(\"challengeId\", pm.response.json().data.challengeId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Asking for a new code within 30 seconds is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/resend-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "resend-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 (30-second cooldown)\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 A wrong code is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"000000\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (wrong code)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Read the real code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "pm.test(\"The email went to Rahul\", function () {",
+                  "    pm.expect((message.To || []).map((a) => a.Address.toLowerCase())).to.include(pm.collectionVariables.get(\"rahulEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 The real code works",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 and a JWT is returned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.token).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 The same code cannot be used twice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (code already used)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.7 Forgot password for an unknown email gives the same answer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@demo.local\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (no hint whether the account exists)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.8 Rahul asks for a reset code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (code emailed)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.9 Read the reset code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "pm.test(\"The email went to Rahul\", function () {",
+                  "    pm.expect((message.To || []).map((a) => a.Address.toLowerCase())).to.include(pm.collectionVariables.get(\"rahulEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.10 Rahul sets a new password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (password changed)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.11 The old password no longer works",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 (old password)\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.12 The new password works",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (new password accepted)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.13 Rahul asks for another reset code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (code emailed)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.14 Read the reset code from Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mailpit returned the latest email\", function () { pm.response.to.have.status(200); });",
+                  "const message = pm.response.json();",
+                  "pm.test(\"The email went to Rahul\", function () {",
+                  "    pm.expect((message.To || []).map((a) => a.Address.toLowerCase())).to.include(pm.collectionVariables.get(\"rahulEmail\").toLowerCase());",
+                  "});",
+                  "const match = (message.Text || \"\").match(/\\b(\\d{6})\\b/);",
+                  "pm.test(\"The email contains a 6-digit code\", function () { pm.expect(match).to.not.be.null; });",
+                  "if (match) pm.collectionVariables.set(\"otpCode\", match[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.15 Put the demo password back",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{rahulEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{demoPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 (demo password restored)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "mailpitUrl",
+      "value": "http://localhost:8025",
+      "type": "string"
+    },
+    {
+      "key": "demoPassword",
+      "value": "Demo@123",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "Demo@1234",
+      "type": "string"
+    },
+    {
+      "key": "rahulEmail",
+      "value": "rahul.sharma@demo.local",
+      "type": "string"
+    },
+    {
+      "key": "anitaEmail",
+      "value": "anita.rao@demo.local",
+      "type": "string"
+    },
+    {
+      "key": "vikramEmail",
+      "value": "vikram.das@demo.local",
+      "type": "string"
+    },
+    {
+      "key": "nehaEmail",
+      "value": "neha.gupta@demo.local",
+      "type": "string"
+    },
+    {
+      "key": "apexEmail",
+      "value": "sales@apexit.demo.local",
+      "type": "string"
+    },
+    {
+      "key": "zenithEmail",
+      "value": "sales@zenith.demo.local",
+      "type": "string"
+    },
+    {
+      "key": "rahulToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "anitaToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vikramToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nehaToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apexToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "zenithToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "supplierToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherSupplierToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "challengeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otpCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requisitionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "prNumber",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stepId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "poId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "poNumber",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "poItemId",
+      "value": "",
+      "type": "string"
     }
   ]
 }
