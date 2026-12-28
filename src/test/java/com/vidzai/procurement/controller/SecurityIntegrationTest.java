@@ -15,9 +15,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.vidzai.procurement.dto.*;
+import com.vidzai.procurement.entity.*;
+import com.vidzai.procurement.repository.*;
+import com.vidzai.procurement.service.*;
+import jakarta.persistence.EntityManager;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Transactional
 class SecurityIntegrationTest {
 
     @Autowired
@@ -28,6 +40,24 @@ class SecurityIntegrationTest {
 
     @Autowired
     UserRepository userRepository;
+
+    @Autowired
+    RequisitionService requisitionService;
+
+    @Autowired
+    PurchaseOrderService purchaseOrderService;
+
+    @Autowired
+    PurchaseRequisitionRepository requisitionRepository;
+
+    @Autowired
+    SupplierRepository supplierRepository;
+
+    @Autowired
+    CategoryRepository categoryRepository;
+
+    @Autowired
+    EntityManager entityManager;
 
     private String token(String employeeCode) {
         User user = userRepository.findByEmployeeCode(employeeCode)
@@ -70,5 +100,101 @@ class SecurityIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION,
                                 "Bearer " + supplierToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void supplierCannotAccessAnotherSuppliersPurchaseOrder() throws Exception {
+
+        // Create approved laptop requisition
+        PurchaseRequisition requisition = approvedLaptopRequisition(2);
+
+        // Get Zenith supplier
+        Supplier zenith = supplier("SUP-0005");
+
+        // Create automatic PO for Zenith
+        PurchaseOrderResponse po = purchaseOrderService.createAutomatic(
+                requisition,
+                laptopPlan(requisition, zenith, "48500"),
+                id("FIN-001")
+        );
+
+        entityManager.flush();
+
+        Long poId = po.getId();
+
+
+        String apexToken = token("SUPU-001");
+
+        mockMvc.perform(get("/api/supplier/orders/" + poId)
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + apexToken))
+                .andExpect(status().isNotFound());
+
+
+        String zenithToken = token("SUPU-003");
+
+        mockMvc.perform(get("/api/supplier/orders/" + poId)
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + zenithToken))
+                .andExpect(status().isOk());
+    }
+    private AutoPoPlan laptopPlan(
+            PurchaseRequisition requisition,
+            Supplier supplier,
+            String unitPrice) {
+
+        Long itemId = requisition.getItems().get(0).getId();
+
+        return new AutoPoPlan(
+                supplier,
+                Map.of(itemId, new BigDecimal(unitPrice)),
+                5,
+                new BigDecimal("86.31"),
+                "Test plan"
+        );
+    }
+
+    private PurchaseRequisition approvedLaptopRequisition(int quantity) {
+
+        RequisitionItemRequest item = new RequisitionItemRequest();
+        item.setItemName("Laptop");
+        item.setQuantity(BigDecimal.valueOf(quantity));
+        item.setEstimatedUnitPrice(new BigDecimal("50000"));
+
+        RequisitionRequest request = new RequisitionRequest();
+        request.setTitle("Laptops for the security test");
+        request.setJustification("Required for the project team");
+
+        request.setCategoryId(categoryRepository.findAll().stream()
+                .filter(category -> category.getCode().equals("IT_HW"))
+                .findFirst()
+                .orElseThrow()
+                .getId());
+
+        request.setItems(List.of(item));
+
+        RequisitionResponse created =
+                requisitionService.create(request, id("EMP-001"));
+
+        PurchaseRequisition requisition =
+                requisitionRepository.findById(created.getId())
+                        .orElseThrow();
+
+        requisition.setStatus(RequisitionStatus.APPROVED);
+
+        return requisitionRepository.saveAndFlush(requisition);
+    }
+
+    private Supplier supplier(String code) {
+        return supplierRepository.findAll().stream()
+                .filter(s -> s.getSupplierCode().equals(code))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private Long id(String employeeCode) {
+        return userRepository.findByEmployeeCode(employeeCode)
+                .orElseThrow()
+                .getId();
     }
 }
