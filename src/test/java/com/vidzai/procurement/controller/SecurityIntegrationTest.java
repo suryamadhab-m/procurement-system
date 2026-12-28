@@ -71,4 +71,14 @@ class SecurityIntegrationTest {
                                 "Bearer " + supplierToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void supplierCannotAccessAnotherSuppliersPurchaseOrder() throws Exception {
+        String supplierToken = token("SUPU-001");
+
+        mockMvc.perform(get("/api/supplier/orders/1")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + supplierToken))
+                .andExpect(status().isNotFound());
+    }
 }
