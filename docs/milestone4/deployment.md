@@ -33,7 +33,8 @@ One command starts the whole system: MySQL, a test mail inbox (Mailpit), the Spr
 - http://localhost:8080/swagger-ui.html → `POST /api/auth/login` with `vikram.das@demo.local` / `Demo@123` → 200
 - http://localhost:3000 → the React app
 - http://localhost:8025 → the Mailpit inbox (all app emails land here)
-- Sign in as a supplier demo account to open its supplier-only orders portal.
+- OTP is enabled by default; open Mailpit to retrieve sign-in and password-reset codes.
+- Sign in as a supplier demo account to open its supplier-only orders and catalog portal.
 
 ## Everyday commands
 

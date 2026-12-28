@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,6 +38,7 @@ public class ReportController {
     }
 
     @GetMapping("/spend")
+    @PreAuthorize("hasAnyRole('MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @Operation(summary = "Spend by department, category, supplier, or month for an inclusive date range")
     public ResponseEntity<ApiResponse<SpendReportResponse>> spend(
             @CurrentUser Long userId,
@@ -50,6 +52,7 @@ public class ReportController {
     }
 
     @GetMapping("/supplier-performance")
+    @PreAuthorize("hasAnyRole('MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @Operation(summary = "Supplier scorecards aggregated from submitted evaluations")
     public ResponseEntity<ApiResponse<SupplierPerformanceReportResponse>> supplierPerformance(
             @CurrentUser Long userId) {
@@ -58,6 +61,7 @@ public class ReportController {
     }
 
     @GetMapping("/budget-utilization")
+    @PreAuthorize("hasAnyRole('MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @Operation(summary = "Current fiscal-year allocated, committed, consumed, and available budgets")
     public ResponseEntity<ApiResponse<BudgetUtilizationReportResponse>> budgetUtilization(
             @CurrentUser Long userId) {
@@ -66,6 +70,7 @@ public class ReportController {
     }
 
     @GetMapping("/{type}/export")
+    @PreAuthorize("hasAnyRole('MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @Operation(summary = "Download a procurement report as PDF or XLSX")
     public ResponseEntity<byte[]> export(
             @CurrentUser Long userId,

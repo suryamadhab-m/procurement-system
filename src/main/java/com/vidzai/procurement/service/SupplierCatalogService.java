@@ -149,6 +149,7 @@ public class SupplierCatalogService {
     }
     @Transactional(readOnly = true)
     public List<CatalogItemResponse> getSupplierPortalCatalog(Long userId) {
+        userAccessService.requireAnyRole(userId, "SUPPLIER");
 
         SupplierUser supplierUser = supplierUserRepository.findByUserId(userId)
                 .orElseThrow(() ->
@@ -166,6 +167,7 @@ public class SupplierCatalogService {
             Long userId,
             Long productId,
             SupplierCatalogUpdateRequest request) {
+        userAccessService.requireAnyRole(userId, "SUPPLIER");
 
         SupplierUser supplierUser = supplierUserRepository.findByUserId(userId)
                 .orElseThrow(() ->

@@ -13,11 +13,15 @@ import Suppliers from "./pages/Suppliers";
 import Reports from "./pages/Reports";
 import AuditLog from "./pages/AuditLog";
 import SupplierOrders from "./pages/SupplierOrders";
+import SupplierOrderDetail from "./pages/SupplierOrderDetail";
+import SupplierCatalog from "./pages/SupplierCatalog";
+import ForgotPassword from "./pages/ForgotPassword";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
 
       {/* Every page inside Layout gets the sidebar and top bar, and needs a signed-in user */}
       <Route element={<Layout />}>
@@ -33,6 +37,8 @@ export default function App() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/audit-log" element={<AuditLog />} />
         <Route path="/supplier/orders" element={<SupplierOrders />} />
+        <Route path="/supplier/orders/:id" element={<SupplierOrderDetail />} />
+        <Route path="/supplier/catalog" element={<SupplierCatalog />} />
       </Route>
 
       {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}

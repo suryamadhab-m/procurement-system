@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api, { errorMessage, unwrap } from "../api/client";
 import DataTable from "../components/ui/DataTable";
 import PageHeader from "../components/ui/PageHeader";
@@ -59,6 +60,7 @@ const COLUMNS = [
 ];
 
 export default function SupplierOrders() {
+  const navigate = useNavigate();
   const toast = useToast();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +109,7 @@ export default function SupplierOrders() {
         rows={orders}
         loading={loading}
         rowKey="id"
+        onRowClick={(order) => navigate(`/supplier/orders/${order.id}`)}
         emptyTitle="No purchase orders yet"
         emptyText="Purchase orders addressed to your organization will appear here."
       />
