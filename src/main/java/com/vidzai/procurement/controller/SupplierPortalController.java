@@ -13,11 +13,13 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/supplier-portal/catalog")
+@PreAuthorize("hasRole('SUPPLIER')")
 @Tag(name = "Supplier Portal Catalog", description = "Manage a supplier's own catalog")
 public class SupplierPortalController {
 

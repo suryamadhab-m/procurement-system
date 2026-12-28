@@ -10,6 +10,7 @@ import com.vidzai.procurement.service.SupplierEvaluationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/purchase-orders")
@@ -26,6 +27,7 @@ public class PurchaseOrderLifecycleController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     public ResponseEntity<?> updateStatus(
             @PathVariable Long id,
             @CurrentUser Long userId,
@@ -48,6 +50,7 @@ public class PurchaseOrderLifecycleController {
     }
 
     @PostMapping("/{id}/receipts")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     public ResponseEntity<?> receiveGoods(
             @PathVariable Long id,
             @CurrentUser Long userId,
@@ -61,6 +64,7 @@ public class PurchaseOrderLifecycleController {
     }
 
     @PostMapping("/{id}/evaluation")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     public ResponseEntity<?> evaluateSupplier(
             @PathVariable Long id,
             @CurrentUser Long userId,
@@ -86,6 +90,7 @@ public class PurchaseOrderLifecycleController {
         );
     }
     @PostMapping("/{id}/reminder")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     public ResponseEntity<?> sendReminder(
             @PathVariable Long id,
             @CurrentUser Long userId) {

@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -53,6 +54,7 @@ public class CatalogController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Create a catalog item (PROCUREMENT_OFFICER or ADMIN)")
     public ResponseEntity<ApiResponse<CatalogItemResponse>> create(
             @CurrentUser Long userId,
@@ -65,6 +67,7 @@ public class CatalogController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROCUREMENT_OFFICER','ADMIN')")
     @Operation(summary = "Update a catalog item (PROCUREMENT_OFFICER or ADMIN)")
     public ResponseEntity<ApiResponse<CatalogItemResponse>> update(
             @PathVariable("id") Long id,

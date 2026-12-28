@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -41,6 +42,7 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("User found", userService.getById(id)));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/admin/users")
     @Operation(summary = "Create a user (ADMIN only, send X-User-Id 5)")
     public ResponseEntity<ApiResponse<UserResponse>> create(@CurrentUser Long userId,
@@ -50,6 +52,7 @@ public class UserController {
                 .body(ApiResponse.success("User created successfully", created));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/admin/users/{id}/roles")
     @Operation(summary = "Replace a user's roles (ADMIN only)")
     public ResponseEntity<ApiResponse<UserResponse>> updateRoles(@CurrentUser Long userId,
