@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import api, { unwrap } from "../api/client";
 
-const EMPTY = { pendingApprovals: 0, requisitionUpdates: 0, purchaseOrderUpdates: 0, newSupplierOrders: 0 };
+const EMPTY = {
+  pendingApprovals: 0,
+  requisitionUpdates: 0,
+  purchaseOrderUpdates: 0,
+  newSupplierOrders: 0,
+  supplierDecisions: 0,
+  complaintsWaiting: 0,
+  invoicesToProcess: 0,
+};
 const REFRESH_MS = 30000;
 
 // Numbers on the menu (GET /api/notifications/counts).
@@ -92,6 +100,13 @@ export function badgeFor(path, counts, poOnRequisitions) {
       return { count: counts.purchaseOrderUpdates, urgent: false };
     case "/supplier/orders":
       return { count: counts.newSupplierOrders, urgent: true };
+    case "/suppliers":
+      return { count: counts.supplierDecisions, urgent: true };
+    case "/complaints":
+    case "/supplier/complaints":
+      return { count: counts.complaintsWaiting, urgent: true };
+    case "/payments":
+      return { count: counts.invoicesToProcess, urgent: true };
     default:
       return { count: 0, urgent: false };
   }

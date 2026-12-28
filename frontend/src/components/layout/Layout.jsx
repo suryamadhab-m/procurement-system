@@ -6,7 +6,7 @@ import api, {
   getAuthToken,
   unwrap,
 } from "../../api/client";
-import { NAV_ITEMS, navItemFor } from "../../lib/nav";
+import { NAV_ITEMS, SUPPLIER_NAV, navItemFor } from "../../lib/nav";
 import { badgeFor, useSidebarCounts } from "../../lib/useSidebarCounts";
 import { hasAnyRole, roleLabel } from "../../lib/roles";
 import { UserContext } from "./userContext";
@@ -14,6 +14,7 @@ import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import UserSwitcher from "./UserSwitcher";
 import MenuBadge from "./MenuBadge";
+import NotificationBell from "./NotificationBell";
 import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
 
@@ -28,7 +29,6 @@ export default function Layout() {
   const purchaseOrdersItem = NAV_ITEMS.find((item) => item.path === "/purchase-orders");
   const poOnRequisitions = Boolean(user) && !hasAnyRole(user, purchaseOrdersItem?.roles);
   const counts = useSidebarCounts(user, pathname, poOnRequisitions);
-  const supplierBadge = badgeFor("/supplier/orders", counts, false);
 
   useEffect(() => {
     if (!token) return;
@@ -96,30 +96,29 @@ export default function Layout() {
                 <div className="text-xs text-muted">Enterprise Procurement System</div>
               </div>
             </div>
-            <nav aria-label="Supplier menu" className="flex items-center gap-2">
-              <NavLink
-                to="/supplier/orders"
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold no-underline ${
-                    isActive ? "bg-ink text-white" : "text-ink hover:bg-sand"
-                  }`
-                }
-              >
-                My orders
-                <MenuBadge count={supplierBadge.count} urgent={supplierBadge.urgent} />
-              </NavLink>
-              <NavLink
-                to="/supplier/catalog"
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm font-semibold no-underline ${
-                    isActive ? "bg-ink text-white" : "text-ink hover:bg-sand"
-                  }`
-                }
-              >
-                My catalog
-              </NavLink>
+            <nav aria-label="Supplier menu" className="flex flex-wrap items-center gap-1">
+              {SUPPLIER_NAV.map((item) => {
+                const badge = badgeFor(item.path, counts, false);
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold no-underline ${
+                        isActive ? "bg-ink text-white" : "text-ink hover:bg-sand"
+                      }`
+                    }
+                  >
+                    {item.label}
+                    <MenuBadge count={badge.count} urgent={badge.urgent} />
+                  </NavLink>
+                );
+              })}
             </nav>
-            <UserSwitcher user={user} />
+            <div className="flex items-center gap-3">
+              <NotificationBell userId={user.id} />
+              <UserSwitcher user={user} />
+            </div>
           </header>
           <main className="mx-auto max-w-7xl px-6 py-8">
             <Outlet />

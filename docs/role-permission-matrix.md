@@ -1,5 +1,8 @@
 # Role–Permission Matrix – Enterprise Procurement System
 
+> [!NOTE]
+> This is the Milestone 1 plan. For the roles as they work in the running system (including suppliers, complaints, invoices and supplier approval), see [`roles-and-permissions.md`](roles-and-permissions.md).
+
 **Owner:** Amar (Role 5 – Security & integration design)
 
 This document defines **who can do what** in the system. It is the basis for role-based access control (RBAC): every API in [`api-spec.md`](api-spec.md) is protected according to this matrix (see [`security-integration-plan.md`](security-integration-plan.md)).

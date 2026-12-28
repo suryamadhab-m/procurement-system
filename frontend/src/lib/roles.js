@@ -15,9 +15,9 @@ export const ROLE_HINTS = {
   EMPLOYEE: "Raises purchase requisitions",
   MANAGER: "Level 1 approval for the department",
   PROCUREMENT_OFFICER: "Level 2 review, suppliers and purchase orders",
-  FINANCE: "Level 3 approval (1 lakh and above), budgets, audit",
-  ADMIN: "Users, roles and system settings",
-  SUPPLIER: "Views purchase orders for their supplier",
+  FINANCE: "Level 3 approval (1 lakh and above), invoices and payments",
+  ADMIN: "Approves suppliers and exits, users and roles",
+  SUPPLIER: "Fulfils orders, sends invoices, raises complaints",
 };
 
 // "Procurement Officer" for a user from GET /api/users

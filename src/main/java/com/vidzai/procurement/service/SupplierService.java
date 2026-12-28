@@ -7,6 +7,7 @@ import com.vidzai.procurement.entity.Category;
 import com.vidzai.procurement.entity.Supplier;
 import com.vidzai.procurement.entity.SupplierStatus;
 import com.vidzai.procurement.exception.DuplicateResourceException;
+import com.vidzai.procurement.exception.ForbiddenActionException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.InvalidStatusException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
@@ -21,8 +22,11 @@ import java.util.List;
 
 /**
  * Supplier management (Module 1).
- * Status flow: PENDING_VERIFICATION -> ACTIVE (verify) or BLACKLISTED;
- *              ACTIVE <-> SUSPENDED; ACTIVE / SUSPENDED -> BLACKLISTED (final).
+ * Status flow: PENDING_VERIFICATION -> ACTIVE (Admin approves) or BLACKLISTED (Admin rejects);
+ *              ACTIVE -> SUSPENDED (Procurement or Admin); SUSPENDED -> ACTIVE (Admin);
+ *              ACTIVE / SUSPENDED -> BLACKLISTED (final); INACTIVE -> ACTIVE (Admin re-onboards).
+ * INACTIVE itself is set only by an approved exit request (SupplierExitService).
+ * Procurement registers suppliers; only Admin can make a supplier ACTIVE or reject a new one.
  * 400 bad input · 403 wrong role · 404 not found · 409 duplicate GST or status change not allowed.
  */
 @Service
@@ -32,17 +36,20 @@ public class SupplierService {
     private final CategoryRepository categoryRepository;
     private final UserAccessService userAccessService;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     public SupplierService(
             SupplierRepository supplierRepository,
             CategoryRepository categoryRepository,
             UserAccessService userAccessService,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            NotificationService notificationService) {
 
         this.supplierRepository = supplierRepository;
         this.categoryRepository = categoryRepository;
         this.userAccessService = userAccessService;
         this.auditLogService = auditLogService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -86,6 +93,11 @@ public class SupplierService {
         // Record the action
         auditLogService.log("SUPPLIER", savedSupplier.getId(), "CREATE", userId,
                 "Supplier registered: " + savedSupplier.getLegalName());
+
+        // A new supplier waits for Admin approval before it can receive orders
+        notificationService.notifyRole("ADMIN", "SUPPLIER_APPROVAL_REQUIRED", "New supplier to approve",
+                savedSupplier.getLegalName() + " (" + savedSupplier.getSupplierCode()
+                        + ") was registered and is waiting for your approval.", null);
 
         return SupplierResponse.from(savedSupplier);
     }
@@ -196,12 +208,20 @@ public class SupplierService {
                         || (currentStatus == SupplierStatus.ACTIVE
                         && (newStatus == SupplierStatus.SUSPENDED || newStatus == SupplierStatus.BLACKLISTED))
                         || (currentStatus == SupplierStatus.SUSPENDED
-                        && (newStatus == SupplierStatus.ACTIVE || newStatus == SupplierStatus.BLACKLISTED));
+                        && (newStatus == SupplierStatus.ACTIVE || newStatus == SupplierStatus.BLACKLISTED))
+                        || (currentStatus == SupplierStatus.INACTIVE && newStatus == SupplierStatus.ACTIVE);
 
         // Valid status word but not allowed from the current status (409)
         if (!allowed) {
             throw new InvalidRequestStateException(
                     "Cannot change supplier status from " + currentStatus + " to " + newStatus);
+        }
+
+        // Only Admin approves suppliers: making one ACTIVE, or rejecting a new registration (403)
+        boolean adminDecision = newStatus == SupplierStatus.ACTIVE
+                || currentStatus == SupplierStatus.PENDING_VERIFICATION;
+        if (adminDecision && !userAccessService.hasRole(userId, "ADMIN")) {
+            throw new ForbiddenActionException("Only an Admin can approve, reactivate or reject a supplier");
         }
 
         // Remarks are required for suspension and blacklisting (400)
@@ -222,6 +242,11 @@ public class SupplierService {
         // Record audit log
         auditLogService.log("SUPPLIER", updatedSupplier.getId(), "STATUS_CHANGE", userId,
                 "Status changed from " + currentStatus + " to " + newStatus + ". Remarks: " + request.getRemarks());
+
+        if (currentStatus == SupplierStatus.PENDING_VERIFICATION && newStatus == SupplierStatus.ACTIVE) {
+            notificationService.notifyRole("PROCUREMENT_OFFICER", "SUPPLIER_APPROVED", "Supplier approved",
+                    updatedSupplier.getLegalName() + " was approved by Admin and can now receive orders.", null);
+        }
 
         return SupplierResponse.from(updatedSupplier);
     }

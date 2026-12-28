@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS suppliers (
     verified_at    TIMESTAMP    NULL,
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT chk_suppliers_status CHECK (status IN ('PENDING_VERIFICATION','ACTIVE','SUSPENDED','BLACKLISTED')),
+    CONSTRAINT chk_suppliers_status CHECK (status IN ('PENDING_VERIFICATION','ACTIVE','SUSPENDED','BLACKLISTED','INACTIVE')),
     CONSTRAINT fk_suppliers_registered_by FOREIGN KEY (registered_by) REFERENCES users (id),
     CONSTRAINT fk_suppliers_verified_by   FOREIGN KEY (verified_by)   REFERENCES users (id)
 );
@@ -381,4 +381,79 @@ CREATE TABLE IF NOT EXISTS purchase_requests (
     CONSTRAINT chk_preq_quantity CHECK (quantity > 0),
     CONSTRAINT chk_preq_price    CHECK (estimated_price > 0),
     CONSTRAINT chk_preq_status   CHECK (status IN ('PENDING','APPROVED','REJECTED','CANCELLED'))
+);
+
+-- ---------------------------------------------------------------------
+-- G. MILESTONE 5: supplier exit, complaints, invoices and payments
+--    INACTIVE supplier status = partnership ended (approved exit request)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS supplier_exit_requests (
+    id                BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    supplier_id       BIGINT       NOT NULL,
+    requested_by      BIGINT       NOT NULL,           -- supplier portal user
+    reason            VARCHAR(500) NOT NULL,
+    last_working_date DATE         NOT NULL,
+    status            VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
+    decided_by        BIGINT,
+    decided_at        TIMESTAMP    NULL,
+    decision_note     VARCHAR(500),
+    created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_exit_status CHECK (status IN ('PENDING','APPROVED','REJECTED','WITHDRAWN')),
+    CONSTRAINT fk_exit_supplier   FOREIGN KEY (supplier_id)  REFERENCES suppliers (id),
+    CONSTRAINT fk_exit_requested  FOREIGN KEY (requested_by) REFERENCES users (id),
+    CONSTRAINT fk_exit_decided    FOREIGN KEY (decided_by)   REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS complaints (
+    id               BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    complaint_number VARCHAR(30)   NOT NULL UNIQUE,     -- e.g. CMP-2026-00001
+    raised_by        BIGINT        NOT NULL,
+    from_supplier    BOOLEAN       NOT NULL DEFAULT FALSE,
+    category         VARCHAR(30)   NOT NULL,
+    handler_role     VARCHAR(50)   NOT NULL,            -- team that resolves it
+    po_id            BIGINT,
+    supplier_id      BIGINT,
+    subject          VARCHAR(150)  NOT NULL,
+    description      VARCHAR(1000) NOT NULL,
+    status           VARCHAR(20)   NOT NULL DEFAULT 'OPEN',
+    resolution       VARCHAR(1000),
+    resolved_by      BIGINT,
+    resolved_at      TIMESTAMP     NULL,
+    created_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_complaint_category CHECK (category IN ('DELIVERY','QUALITY','PAYMENT','SUPPLIER_CONDUCT','PORTAL_ISSUE','OTHER')),
+    CONSTRAINT chk_complaint_status   CHECK (status IN ('OPEN','IN_PROGRESS','RESOLVED','CLOSED')),
+    CONSTRAINT fk_complaint_raised   FOREIGN KEY (raised_by)   REFERENCES users (id),
+    CONSTRAINT fk_complaint_po       FOREIGN KEY (po_id)       REFERENCES purchase_orders (id),
+    CONSTRAINT fk_complaint_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers (id),
+    CONSTRAINT fk_complaint_resolved FOREIGN KEY (resolved_by) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS invoices (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    invoice_number    VARCHAR(50)   NOT NULL,           -- the supplier's own invoice number
+    po_id             BIGINT        NOT NULL,
+    supplier_id       BIGINT        NOT NULL,
+    submitted_by      BIGINT        NOT NULL,
+    invoice_date      DATE          NOT NULL,
+    amount            DECIMAL(15,2) NOT NULL,           -- including GST
+    due_date          DATE          NOT NULL,           -- invoice date + payment terms (NET_30 = 30 days)
+    status            VARCHAR(20)   NOT NULL DEFAULT 'SUBMITTED',
+    reviewed_by       BIGINT,
+    reviewed_at       TIMESTAMP     NULL,
+    review_note       VARCHAR(500),
+    payment_method    VARCHAR(20),
+    payment_reference VARCHAR(100),
+    paid_on           DATE,
+    paid_by           BIGINT,
+    created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_invoice_supplier_number UNIQUE (supplier_id, invoice_number),
+    CONSTRAINT chk_invoice_amount  CHECK (amount > 0),
+    CONSTRAINT chk_invoice_status  CHECK (status IN ('SUBMITTED','APPROVED','REJECTED','PAID')),
+    CONSTRAINT chk_invoice_method  CHECK (payment_method IS NULL OR payment_method IN ('NEFT','RTGS','IMPS','CHEQUE')),
+    CONSTRAINT fk_invoice_po        FOREIGN KEY (po_id)        REFERENCES purchase_orders (id),
+    CONSTRAINT fk_invoice_supplier  FOREIGN KEY (supplier_id)  REFERENCES suppliers (id),
+    CONSTRAINT fk_invoice_submitted FOREIGN KEY (submitted_by) REFERENCES users (id),
+    CONSTRAINT fk_invoice_reviewed  FOREIGN KEY (reviewed_by)  REFERENCES users (id),
+    CONSTRAINT fk_invoice_paid      FOREIGN KEY (paid_by)      REFERENCES users (id)
 );

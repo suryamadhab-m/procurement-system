@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import api, { unwrap } from "../../api/client";
+import { useCurrentUser } from "./userContext";
 import { formatDateTime } from "../../lib/format";
 
 const ICONS = {
@@ -32,7 +33,23 @@ const ICONS = {
   SUPPLIER_BLACKLISTED: X,
 };
 
+// Where a click on a notification goes. Milestone 5 notices (complaints, invoices, suppliers) have no record id.
+function targetFor(notification, isSupplier) {
+  const type = notification.type ?? "";
+  if (type.startsWith("COMPLAINT_")) return isSupplier ? "/supplier/complaints" : "/complaints";
+  if (type.startsWith("INVOICE_") || type === "PAYMENT_MADE") return isSupplier ? "/supplier/invoices" : "/payments";
+  if (type.startsWith("SUPPLIER_") && !type.startsWith("SUPPLIER_PO_")) {
+    return isSupplier ? "/supplier/partnership" : "/suppliers";
+  }
+  if (isSupplier) return "/supplier/orders";
+  if (!notification.referenceId) return null;
+  if (notification.referenceType === "PURCHASE_ORDER") return `/purchase-orders/${notification.referenceId}`;
+  if (notification.referenceType === "REQUISITION") return `/requisitions/${notification.referenceId}`;
+  return null;
+}
+
 export default function NotificationBell({ userId }) {
+  const isSupplier = Boolean(useCurrentUser()?.roles?.includes("SUPPLIER"));
   const [count, setCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [open, setOpen] = useState(false);
@@ -111,11 +128,8 @@ export default function NotificationBell({ userId }) {
       await markAsRead(notification.id);
     }
 
-    if (notification.referenceType === "REQUISITION") {
-      navigate(`/requisitions/${notification.referenceId}`);
-    } else if (notification.referenceType === "PURCHASE_ORDER") {
-      navigate(`/purchase-orders/${notification.referenceId}`);
-    }
+    const target = targetFor(notification, isSupplier);
+    if (target) navigate(target);
 
     setOpen(false);
   };

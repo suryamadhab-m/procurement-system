@@ -4,5 +4,6 @@ public enum SupplierStatus {
     PENDING_VERIFICATION,
     ACTIVE,
     SUSPENDED,
-    BLACKLISTED
+    BLACKLISTED,
+    INACTIVE      // partnership ended at the supplier's request (approved by Admin)
 }

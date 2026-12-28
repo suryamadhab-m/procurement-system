@@ -2,9 +2,11 @@ package com.vidzai.procurement.service;
 
 import com.vidzai.procurement.dto.SidebarCountsResponse;
 import com.vidzai.procurement.entity.PoStatus;
+import com.vidzai.procurement.entity.SupplierStatus;
 import com.vidzai.procurement.entity.User;
 import com.vidzai.procurement.repository.NotificationRepository;
 import com.vidzai.procurement.repository.PurchaseOrderRepository;
+import com.vidzai.procurement.repository.SupplierRepository;
 import com.vidzai.procurement.repository.SupplierUserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,17 +27,29 @@ public class SidebarCountsService {
     private final NotificationRepository notificationRepository;
     private final SupplierUserRepository supplierUserRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
+    private final SupplierRepository supplierRepository;
+    private final SupplierExitService supplierExitService;
+    private final ComplaintService complaintService;
+    private final InvoiceService invoiceService;
 
     public SidebarCountsService(UserAccessService userAccessService,
                                 ApprovalService approvalService,
                                 NotificationRepository notificationRepository,
                                 SupplierUserRepository supplierUserRepository,
-                                PurchaseOrderRepository purchaseOrderRepository) {
+                                PurchaseOrderRepository purchaseOrderRepository,
+                                SupplierRepository supplierRepository,
+                                SupplierExitService supplierExitService,
+                                ComplaintService complaintService,
+                                InvoiceService invoiceService) {
         this.userAccessService = userAccessService;
         this.approvalService = approvalService;
         this.notificationRepository = notificationRepository;
         this.supplierUserRepository = supplierUserRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
+        this.supplierRepository = supplierRepository;
+        this.supplierExitService = supplierExitService;
+        this.complaintService = complaintService;
+        this.invoiceService = invoiceService;
     }
 
     @Transactional(readOnly = true)
@@ -53,8 +67,15 @@ public class SidebarCountsService {
                         .orElse(0L)
                 : 0;
 
-        return new SidebarCountsResponse(
-                pendingApprovals, requisitionUpdates, purchaseOrderUpdates, newSupplierOrders);
+        boolean admin = user.hasRole("ADMIN");
+        long supplierDecisions = admin
+                ? supplierRepository.countByStatus(SupplierStatus.PENDING_VERIFICATION) + supplierExitService.pendingCount()
+                : 0;
+        long complaintsWaiting = complaintService.waitingFor(userId);
+        long invoicesToProcess = admin || user.hasRole("FINANCE") ? invoiceService.toProcessCount() : 0;
+
+        return new SidebarCountsResponse(pendingApprovals, requisitionUpdates, purchaseOrderUpdates,
+                newSupplierOrders, supplierDecisions, complaintsWaiting, invoicesToProcess);
     }
 
     /** The user opened the page, so its updates count as seen. Returns the new counts. */
