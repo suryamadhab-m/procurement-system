@@ -31,6 +31,10 @@ export default function RequisitionNew() {
   const [suppliers, setSuppliers] = useState([]);
   const [loadingMaster, setLoadingMaster] = useState(true);
 
+  // Catalog item suggestions
+  const [catalogItems, setCatalogItems] = useState([]);
+  const [loadingCatalogItems, setLoadingCatalogItems] = useState(false);
+
   // Form state
   const [form, setForm] = useState({
     title: "",
@@ -125,6 +129,7 @@ export default function RequisitionNew() {
         }
       } catch (err) {
         console.error("Master data loading error:", err);
+
         if (active) {
           showToast(errorMessage(err), "error");
         }
@@ -141,6 +146,65 @@ export default function RequisitionNew() {
       active = false;
     };
   }, [showToast]);
+
+  // Load catalog item suggestions whenever category changes
+  useEffect(() => {
+    let active = true;
+
+    const loadCatalogItems = async () => {
+      if (!form.categoryId) {
+        setCatalogItems([]);
+        setLoadingCatalogItems(false);
+        return;
+      }
+
+      setLoadingCatalogItems(true);
+
+      try {
+        const response = await api.get("/catalog/items", {
+          params: {
+            categoryId: form.categoryId,
+          },
+        });
+
+        if (!active) return;
+
+        const list = extractList(response);
+
+        // Support string arrays and object-based responses
+        const names = list
+          .map((item) => {
+            if (typeof item === "string") {
+              return item;
+            }
+
+            return item.itemName ?? item.name ?? "";
+          })
+          .filter(Boolean);
+
+        setCatalogItems([...new Set(names)]);
+      } catch (err) {
+        console.error(
+          "Catalog item suggestions failed:",
+          err
+        );
+
+        if (active) {
+          setCatalogItems([]);
+        }
+      } finally {
+        if (active) {
+          setLoadingCatalogItems(false);
+        }
+      }
+    };
+
+    loadCatalogItems();
+
+    return () => {
+      active = false;
+    };
+  }, [form.categoryId]);
 
   // Minimum date
   const today = new Date().toISOString().split("T")[0];
@@ -220,7 +284,7 @@ export default function RequisitionNew() {
     }
 
     if (items.length === 0) {
-      return "At least one item is required";
+      return "At least one requisition item is required";
     }
 
     for (let i = 0; i < items.length; i++) {
@@ -515,6 +579,12 @@ export default function RequisitionNew() {
           </Button>
         </div>
 
+        {loadingCatalogItems && (
+          <p className="text-xs text-muted">
+            Loading catalog item suggestions...
+          </p>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -536,10 +606,11 @@ export default function RequisitionNew() {
                   key={index}
                   className="border-b border-line-soft last:border-0"
                 >
-                  {/* Item name */}
+                  {/* Item name with catalog suggestions */}
                   <td className="px-2 py-2">
                     <input
                       value={item.itemName}
+                      list={`catalog-item-suggestions-${index}`}
                       onChange={(e) =>
                         handleItemChange(
                           index,
@@ -547,10 +618,16 @@ export default function RequisitionNew() {
                           e.target.value
                         )
                       }
-                      placeholder="Item name"
+                      placeholder="Search or enter item name"
                       className="w-full h-10 rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-amber"
                       required
                     />
+
+                    <datalist id={`catalog-item-suggestions-${index}`}>
+                      {catalogItems.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
                   </td>
 
                   {/* Specification */}
