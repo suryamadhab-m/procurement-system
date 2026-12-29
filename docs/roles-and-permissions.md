@@ -42,6 +42,7 @@ Admin can see and act on every complaint. The person who raised a complaint clos
 ## Deadlines, escalation and delegation
 
 - **Deadlines:** each approval level has a deadline in hours (Admin → Settings). Level 1 and 2: 48 h, level 3: 72 h by default.
+- **Due-soon reminder:** when 75% of a step's time is used (e.g. 36 h of 48 h), the approver gets one "Due soon" reminder. Clicking it opens Approvals.
 - **Escalation:** every 15 minutes the system checks for approvals past their deadline. The approver gets a reminder and the step is escalated to the Admin, who can approve, reject or return it. The action is recorded as "(escalated to …)". Admin can switch this off or run the check at once.
 - **Delegation:** an approver going on leave hands their approvals to a colleague with the same role, or to an Admin, for chosen dates (Approvals → Hand over approvals). The colleague sees those approvals marked "For …", and the action is recorded "(on behalf of …)".
 

@@ -41,6 +41,10 @@ function targetFor(notification, isSupplier) {
   if (type.startsWith("SUPPLIER_") && !type.startsWith("SUPPLIER_PO_")) {
     return isSupplier ? "/supplier/partnership" : "/suppliers";
   }
+  // Something waits for this approver's decision: open Approvals, where they can act
+  if (["APPROVAL_REQUIRED", "APPROVAL_DUE_SOON", "APPROVAL_OVERDUE", "APPROVAL_ESCALATED", "APPROVAL_DELEGATED"].includes(type)) {
+    return "/approvals";
+  }
   if (isSupplier) {
     return notification.referenceType === "PURCHASE_ORDER" && notification.referenceId
       ? `/supplier/orders/${notification.referenceId}`
