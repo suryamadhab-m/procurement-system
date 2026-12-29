@@ -4,7 +4,8 @@ export default function MenuBadge({ count, urgent }) {
   const text = count > 99 ? "99+" : String(count);
   return (
     <span
-      className={`ml-auto inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
+      key={text}
+      className={`badge-pop ml-auto inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${
         urgent ? "bg-[#D93F2B] text-white" : "bg-amber text-ink"
       }`}
     >

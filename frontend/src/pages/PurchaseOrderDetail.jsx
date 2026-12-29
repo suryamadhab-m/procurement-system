@@ -315,6 +315,7 @@ export default function PurchaseOrderDetail() {
                 loading={actionLoading}
                 onSend={() => updateStatus("SENT")}
                 onConfirm={() => updateStatus("CONFIRMED")}
+                supplierName={po.supplierName}
                 onReceiveGoods={() => setDialog("receipt")}
                 onClose={() => updateStatus("CLOSED")}
                 onCancel={() => setDialog("cancel")}

@@ -109,7 +109,10 @@ public class PurchaseOrderService {
         po.setExpectedDeliveryDate(request.getExpectedDeliveryDate());
         String terms = trimToNull(request.getPaymentTerms());
         po.setPaymentTerms(terms != null ? terms : supplier.getPaymentTerms());
-        po.setDeliveryAddress(trimToNull(request.getDeliveryAddress()));
+        String typedAddress = trimToNull(request.getDeliveryAddress());
+        if (typedAddress != null) {
+            po.setDeliveryAddress(typedAddress);   // otherwise keep the department default from newHeader
+        }
 
         // 6. The items: each must come from this requisition, once, and not more than was requested
         Map<Long, RequisitionItem> requisitionItems = new HashMap<>();
@@ -271,7 +274,19 @@ public class PurchaseOrderService {
         po.setCreatedBy(creator);
         po.setOrderDate(LocalDate.now());
         po.setStatus(PoStatus.CREATED);
+        po.setDeliveryAddress(defaultDeliveryAddress(requisition));
         return po;
+    }
+
+    /**
+     * Where the goods go when nobody typed an address (automatic PO, RFQ award, blank field):
+     * the requesting department at the head office, e.g. "IT department, Head office".
+     */
+    private String defaultDeliveryAddress(PurchaseRequisition requisition) {
+        if (requisition.getDepartment() == null || requisition.getDepartment().getName() == null) {
+            return "Head office (stores)";
+        }
+        return requisition.getDepartment().getName() + " department, Head office";
     }
 
     /** One PO line copied from a requisition item. taxPercent null = the default 18%. */
