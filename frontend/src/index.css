@@ -19,10 +19,17 @@
 
 body {
   margin: 0;
-  background: var(--color-sand);
+  /* Soft warm glow top-right and a hint of blue bottom-left; the moving network is drawn on top
+     (components/ui/LiveBackground.jsx), behind every page */
+  background-color: var(--color-sand);
+  background-image:
+    radial-gradient(900px 560px at 100% 0%, rgba(233, 162, 59, 0.16), transparent 65%),
+    radial-gradient(760px 520px at 0% 100%, rgba(59, 91, 140, 0.07), transparent 65%);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
 
 /* Motion only for people who have not turned animations off in Windows */
 @media (prefers-reduced-motion: no-preference) {
