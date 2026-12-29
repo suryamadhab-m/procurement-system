@@ -3,6 +3,7 @@ import { NAV_ITEMS } from "../../lib/nav";
 import { hasAnyRole } from "../../lib/roles";
 import { badgeFor } from "../../lib/useSidebarCounts";
 import MenuBadge from "./MenuBadge";
+import Logo from "../ui/Logo";
 
 // Indian fiscal year: April to March, e.g. "2026-27"
 function fiscalYear() {
@@ -20,9 +21,7 @@ export default function Sidebar({ user, counts, poOnRequisitions }) {
       className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-6 bg-ink px-4 py-6 text-[#C9D2E0]"
     >
       <div className="flex items-center gap-2.5 px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-amber font-display font-bold text-ink">
-          EP
-        </div>
+        <Logo size={36} />
         <div>
           <div className="font-display text-base font-semibold text-white">Enterprise</div>
           <div className="text-xs text-[#9AA6B8]">Procurement System</div>

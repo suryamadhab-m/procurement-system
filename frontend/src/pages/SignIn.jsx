@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import Logo from "../components/ui/Logo";
 import api, {
   errorMessage,
   getAuthToken,
@@ -158,9 +159,7 @@ export default function SignIn() {
       {/* Left: navy brand panel (hidden on small screens) */}
       <aside className="hidden w-[44%] flex-col justify-between bg-ink p-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-amber font-display font-bold text-ink">
-            EP
-          </div>
+          <Logo size={40} />
           <div>
             <div className="font-display text-lg font-semibold">Enterprise</div>
             <div className="text-xs text-[#9AA6B8]">Procurement System</div>
