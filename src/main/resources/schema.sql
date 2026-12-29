@@ -483,3 +483,19 @@ CREATE TABLE IF NOT EXISTS approval_delegations (
     CONSTRAINT fk_delegation_from FOREIGN KEY (from_user_id) REFERENCES users (id),
     CONSTRAINT fk_delegation_to   FOREIGN KEY (to_user_id)   REFERENCES users (id)
 );
+
+-- ---------------------------------------------------------------------
+-- I. PURCHASE ORDER CHAT (procurement team ↔ supplier)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS po_messages (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    po_id             BIGINT        NOT NULL,
+    sender_id         BIGINT        NOT NULL,
+    from_supplier     BOOLEAN       NOT NULL,
+    body              VARCHAR(1000) NOT NULL,
+    read_by_company   BOOLEAN       NOT NULL DEFAULT FALSE,
+    read_by_supplier  BOOLEAN       NOT NULL DEFAULT FALSE,
+    created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_po_message_po     FOREIGN KEY (po_id)     REFERENCES purchase_orders (id),
+    CONSTRAINT fk_po_message_sender FOREIGN KEY (sender_id) REFERENCES users (id)
+);

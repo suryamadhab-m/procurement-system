@@ -29,6 +29,8 @@ public class SettingsService {
     static final String WEIGHT_ONTIME = "SELECTION_WEIGHT_ONTIME";
     static final String WEIGHT_DELIVERY = "SELECTION_WEIGHT_DELIVERY";
     static final String ESCALATION_ENABLED = "ESCALATION_ENABLED";
+    static final String REVIEW_RATING = "SUPPLIER_REVIEW_RATING";
+    static final BigDecimal DEFAULT_REVIEW_RATING = new BigDecimal("2.5");
 
     private final AppSettingRepository settingRepository;
     private final ApprovalRuleRepository ruleRepository;
@@ -63,6 +65,20 @@ public class SettingsService {
                 .orElse(true);
     }
 
+    /** Supplier rating (out of 5) below which Admin is asked to review the supplier. */
+    @Transactional(readOnly = true)
+    public BigDecimal reviewRating() {
+        return settingRepository.findById(REVIEW_RATING)
+                .map(setting -> {
+                    try {
+                        return new BigDecimal(setting.getValue().trim());
+                    } catch (NumberFormatException ex) {
+                        return DEFAULT_REVIEW_RATING;
+                    }
+                })
+                .orElse(DEFAULT_REVIEW_RATING);
+    }
+
     // ---------- Admin page ----------
 
     @Transactional(readOnly = true)
@@ -78,11 +94,18 @@ public class SettingsService {
         if (total != 100) {
             throw new BadRequestException("The four weights must add up to 100 (now " + total + ")");
         }
+        if (body.reviewRating() != null
+                && (body.reviewRating().compareTo(BigDecimal.ONE) < 0 || body.reviewRating().compareTo(new BigDecimal("5")) > 0)) {
+            throw new BadRequestException("Review rating must be between 1 and 5");
+        }
         save(WEIGHT_PRICE, String.valueOf(body.price()), userId);
         save(WEIGHT_RATING, String.valueOf(body.rating()), userId);
         save(WEIGHT_ONTIME, String.valueOf(body.onTime()), userId);
         save(WEIGHT_DELIVERY, String.valueOf(body.delivery()), userId);
         save(ESCALATION_ENABLED, String.valueOf(body.escalationEnabled()), userId);
+        if (body.reviewRating() != null) {
+            save(REVIEW_RATING, body.reviewRating().setScale(1, java.math.RoundingMode.HALF_UP).toPlainString(), userId);
+        }
         auditLogService.log("SETTINGS", 0L, "UPDATE", userId,
                 "Supplier weights " + body.price() + "/" + body.rating() + "/" + body.onTime() + "/" + body.delivery()
                         + ", escalation " + (body.escalationEnabled() ? "on" : "off"));
@@ -119,7 +142,7 @@ public class SettingsService {
     // ---------- helpers ----------
 
     private SettingsResponse current() {
-        return new SettingsResponse(weights(), escalationEnabled(),
+        return new SettingsResponse(weights(), escalationEnabled(), reviewRating(),
                 ruleRepository.findAllByOrderByApprovalLevelAsc().stream().map(ApprovalRuleSetting::from).toList());
     }
 

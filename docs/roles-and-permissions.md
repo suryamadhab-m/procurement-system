@@ -44,3 +44,16 @@ Admin can see and act on every complaint. The person who raised a complaint clos
 - **Deadlines:** each approval level has a deadline in hours (Admin → Settings). Level 1 and 2: 48 h, level 3: 72 h by default.
 - **Escalation:** every 15 minutes the system checks for approvals past their deadline. The approver gets a reminder and the step is escalated to the Admin, who can approve, reject or return it. The action is recorded as "(escalated to …)". Admin can switch this off or run the check at once.
 - **Delegation:** an approver going on leave hands their approvals to a colleague with the same role, or to an Admin, for chosen dates (Approvals → Hand over approvals). The colleague sees those approvals marked "For …", and the action is recorded "(on behalf of …)".
+
+## PO chat and supplier scorecard
+
+**Chat on a purchase order.** The Procurement Officer (or Admin) and the supplier can message each other on any PO — open the PO, scroll to *Chat with supplier*. The supplier sees the same chat on *My orders → the order*.
+- Each new message notifies the other side (bell) and adds to the menu badge (Purchase Orders / My orders) until it is read.
+- A supplier only sees the chat of its own orders. Employees, Managers and Finance do not use the chat.
+- API: `GET /api/po-messages/{poId}` (also marks the other side's messages read), `POST /api/po-messages/{poId}` with `{ "body": "..." }`.
+
+**Supplier scorecard.** Rating (out of 5), on-time %, quality and price averages, orders (total / delivered / open), late deliveries with the average delay, complaints, and the last 5 evaluations.
+- Supplier: *Scorecard* tab in the supplier portal (`GET /api/supplier/scorecard`).
+- Procurement, Finance, Admin: click a supplier's name on the Suppliers page (`GET /api/suppliers/{id}/scorecard`).
+
+**Low rating → Admin review.** After every evaluation, if an active supplier's rating falls below the review limit (Admin → Settings, default 2.5 / 5), Admin gets a *Review supplier* notification and the scorecard shows *Under review*. The system only flags it; Admin decides whether to suspend.

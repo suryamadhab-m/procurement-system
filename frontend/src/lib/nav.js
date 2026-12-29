@@ -26,6 +26,7 @@ export const SUPPLIER_NAV = [
   { path: "/supplier/orders", label: "My orders" },
   { path: "/supplier/catalog", label: "My catalog" },
   { path: "/supplier/invoices", label: "Invoices" },
+  { path: "/supplier/scorecard", label: "Scorecard" },
   { path: "/supplier/complaints", label: "Complaints" },
   { path: "/supplier/partnership", label: "Partnership" },
 ];

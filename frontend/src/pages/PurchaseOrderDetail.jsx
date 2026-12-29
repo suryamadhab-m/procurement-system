@@ -8,6 +8,8 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import StatusBadge from "../components/ui/StatusBadge";
 import PoActions from "../components/po/PoActions";
+import PoChat from "../components/po/PoChat";
+import { useCurrentUser } from "../components/layout/userContext";
 import { useToast } from "../components/ui/toastContext";
 
 const formatDate = (value) => {
@@ -39,6 +41,8 @@ function getSelectionScores(note = "") {
 export default function PurchaseOrderDetail() {
   const { id } = useParams();
   const toast = useToast();
+  const me = useCurrentUser();
+  const canChat = Boolean(me?.roles?.some((role) => role === "PROCUREMENT_OFFICER" || role === "ADMIN"));
 
   const [po, setPo] = useState(null);
   const [timeline, setTimeline] = useState([]);
@@ -428,6 +432,8 @@ export default function PurchaseOrderDetail() {
               </div>
             </Card>
         )}
+
+        {canChat && <PoChat poId={po.id ?? id} otherSide={po.supplierName || "supplier"} />}
 
         <Card>
           <h2 className="mb-4 text-lg font-bold text-ink">Order timeline</h2>

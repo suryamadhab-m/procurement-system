@@ -10,6 +10,8 @@ import StatusBadge from "../components/ui/StatusBadge";
 import { useToast } from "../components/ui/toastContext";
 import { useCurrentUser } from "../components/layout/userContext";
 import ExitRequestsPanel from "../components/suppliers/ExitRequestsPanel";
+import Dialog from "../components/ui/Dialog";
+import ScorecardView from "../components/supplier/ScorecardView";
 
 const emptyForm = {
   legalName: "",
@@ -63,6 +65,21 @@ export default function Suppliers() {
   const [remarks, setRemarks] = useState("");
 
   const [activeTab, setActiveTab] = useState("suppliers");
+
+  // Scorecard dialog: opened by clicking a supplier's name
+  const [scorecardFor, setScorecardFor] = useState(null);
+  const [scorecard, setScorecard] = useState(null);
+
+  const openScorecard = async (supplier) => {
+    setScorecardFor(supplier);
+    setScorecard(null);
+    try {
+      setScorecard(unwrap(await api.get(`/suppliers/${supplier.id}/scorecard`)));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+      setScorecardFor(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -456,9 +473,14 @@ export default function Suppliers() {
                           className="border-b border-line last:border-0"
                       >
                         <td className="px-3 py-4">
-                          <p className="font-semibold text-ink">
+                          <button
+                              type="button"
+                              onClick={() => openScorecard(supplier)}
+                              title="Open scorecard"
+                              className="cursor-pointer text-left font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-amber"
+                          >
                             {supplier.legalName}
-                          </p>
+                          </button>
                           <p className="text-xs text-muted">
                             {supplier.supplierCode}
                           </p>
@@ -828,6 +850,21 @@ export default function Suppliers() {
               </div>
             </div>
         )}
+
+        <Dialog
+            open={Boolean(scorecardFor)}
+            width={860}
+            title={scorecardFor ? `Scorecard · ${scorecardFor.legalName}` : "Scorecard"}
+            onClose={() => setScorecardFor(null)}
+        >
+          {scorecard ? (
+              <ScorecardView card={scorecard} />
+          ) : (
+              <div className="grid gap-3 sm:grid-cols-3" role="status" aria-label="Loading">
+                {Array.from({ length: 6 }).map((_, i) => <div key={i} className="shimmer h-24 rounded-xl" />)}
+              </div>
+          )}
+        </Dialog>
 
         {selectedSupplier && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

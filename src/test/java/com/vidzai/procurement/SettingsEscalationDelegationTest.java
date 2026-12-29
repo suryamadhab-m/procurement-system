@@ -62,12 +62,12 @@ class SettingsEscalationDelegationTest {
 
     @Test
     void weightsMustAddUpTo100AndOnlyAdminCanChangeThem() {
-        assertThatThrownBy(() -> settingsService.update(id("ADM-001"), new SettingsUpdateRequest(50, 30, 20, 10, true)))
+        assertThatThrownBy(() -> settingsService.update(id("ADM-001"), new SettingsUpdateRequest(50, 30, 20, 10, true, null)))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> settingsService.get(id("PRO-001")))
                 .isInstanceOf(ForbiddenActionException.class);
 
-        SettingsResponse saved = settingsService.update(id("ADM-001"), new SettingsUpdateRequest(50, 25, 15, 10, false));
+        SettingsResponse saved = settingsService.update(id("ADM-001"), new SettingsUpdateRequest(50, 25, 15, 10, false, null));
         assertThat(saved.weights().price()).isEqualTo(50);
         assertThat(saved.escalationEnabled()).isFalse();
     }
@@ -79,7 +79,7 @@ class SettingsEscalationDelegationTest {
         assertThat(selectionService.select(laptops).orElseThrow().winner().supplier().getSupplierCode()).isEqualTo("SUP-0001");
 
         // Price only: the cheaper Zenith (₹48,500) wins with a full price score
-        settingsService.update(id("ADM-001"), new SettingsUpdateRequest(100, 0, 0, 0, true));
+        settingsService.update(id("ADM-001"), new SettingsUpdateRequest(100, 0, 0, 0, true, null));
         var result = selectionService.select(laptops).orElseThrow();
         assertThat(result.winner().supplier().getSupplierCode()).isEqualTo("SUP-0005");
         assertThat(result.winner().score()).isEqualTo(100.0);

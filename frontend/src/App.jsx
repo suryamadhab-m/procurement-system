@@ -22,6 +22,7 @@ import RolesAccess from "./pages/RolesAccess";
 import AdminSettings from "./pages/AdminSettings";
 import SupplierInvoices from "./pages/SupplierInvoices";
 import SupplierPartnership from "./pages/SupplierPartnership";
+import SupplierScorecard from "./pages/SupplierScorecard";
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/supplier/invoices" element={<SupplierInvoices />} />
         <Route path="/supplier/complaints" element={<Complaints />} />
         <Route path="/supplier/partnership" element={<SupplierPartnership />} />
+        <Route path="/supplier/scorecard" element={<SupplierScorecard />} />
       </Route>
 
       {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}

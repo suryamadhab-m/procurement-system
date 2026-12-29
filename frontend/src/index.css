@@ -44,3 +44,18 @@ body {
     to   { opacity: 1; transform: none; }
   }
 }
+/* Loading shimmer: a soft light sweeping across grey placeholder blocks */
+.shimmer {
+  background: var(--color-line-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shimmer {
+    background: linear-gradient(90deg, var(--color-line-soft) 0%, #f8f5ef 45%, var(--color-line-soft) 90%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to   { background-position: -50% 0; }
+  }
+}

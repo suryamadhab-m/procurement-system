@@ -14,12 +14,13 @@ const WEIGHTS = [
 ];
 const INPUT = "h-10 w-full rounded-lg border border-line px-3 outline-none focus:border-amber";
 
-// Admin: supplier scoring weights, approval levels (amount and deadline), and escalation.
+// Admin: supplier scoring weights, supplier review limit, approval levels (amount and deadline), and escalation.
 export default function AdminSettings() {
   const toast = useToast();
   const [settings, setSettings] = useState(null);
   const [weights, setWeights] = useState(null);
   const [escalation, setEscalation] = useState(true);
+  const [reviewRating, setReviewRating] = useState("2.5");
   const [rules, setRules] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -27,6 +28,7 @@ export default function AdminSettings() {
     setSettings(data);
     setWeights({ ...data.weights });
     setEscalation(data.escalationEnabled);
+    setReviewRating(String(data.reviewRating ?? "2.5"));
     setRules(data.approvalRules.map((r) => ({ ...r })));
   };
 
@@ -54,6 +56,11 @@ export default function AdminSettings() {
       toast(`The weights must add up to 100 (now ${total}).`, "error");
       return;
     }
+    const review = Number(reviewRating);
+    if (!(review >= 1 && review <= 5)) {
+      toast("The supplier review rating must be between 1 and 5.", "error");
+      return;
+    }
     setSaving(true);
     try {
       apply(unwrap(await api.put("/admin/settings", {
@@ -62,6 +69,7 @@ export default function AdminSettings() {
         onTime: Number(weights.onTime),
         delivery: Number(weights.delivery),
         escalationEnabled: escalation,
+        reviewRating: review,
       })));
       toast("Settings saved. New automatic POs use these weights.");
     } catch (error) {
@@ -126,6 +134,20 @@ export default function AdminSettings() {
             <b className="text-ink">Escalate overdue approvals to Admin</b>
             <span className="block text-xs text-muted">Checked every 15 minutes. The approver also gets a reminder.</span>
           </span>
+        </label>
+
+        <label className="mt-5 block max-w-xs text-sm">
+          <span className="font-medium text-ink">Review a supplier when its rating falls below</span>
+          <span className="mt-1 flex items-center gap-2">
+            <input
+              type="number" min="1" max="5" step="0.1"
+              value={reviewRating}
+              onChange={(e) => setReviewRating(e.target.value)}
+              className={INPUT.replace("w-full", "w-24")}
+            />
+            <span className="text-muted">/ 5</span>
+          </span>
+          <span className="mt-1 block text-xs text-muted">Admin gets a notification after a low evaluation and decides whether to suspend.</span>
         </label>
 
         <div className="mt-4 flex flex-wrap gap-2">

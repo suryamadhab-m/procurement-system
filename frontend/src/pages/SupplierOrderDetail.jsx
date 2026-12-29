@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
+import PoChat from "../components/po/PoChat";
 import { useToast } from "../components/ui/toastContext";
 
 const STEPS = [
@@ -315,6 +316,8 @@ export default function SupplierOrderDetail() {
           </section>
         </div>
       )}
+
+      <PoChat poId={id} otherSide="the procurement team" />
     </div>
   );
 }

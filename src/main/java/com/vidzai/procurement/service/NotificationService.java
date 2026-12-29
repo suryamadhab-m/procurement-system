@@ -52,14 +52,33 @@ public class NotificationService {
                 users.stream().map(u -> build(u, type, title, message, requisitionId)).toList());
     }
 
+    /** Notify one user about a purchase order (clicking the notice opens that PO). */
+    @Transactional
+    public void notifyUserAboutPo(Long userId, String type, String title, String message, Long poId) {
+        userRepository.findById(userId).ifPresent(user ->
+                notificationRepository.save(build(user, type, title, message, "PURCHASE_ORDER", poId)));
+    }
+
+    /** Notify every active user with a role about a purchase order. */
+    @Transactional
+    public void notifyRoleAboutPo(String roleName, String type, String title, String message, Long poId) {
+        notificationRepository.saveAll(userRepository.findByRoles_NameAndActiveTrue(roleName).stream()
+                .map(u -> build(u, type, title, message, "PURCHASE_ORDER", poId)).toList());
+    }
+
     private Notification build(User user, String type, String title, String message, Long requisitionId) {
+        return build(user, type, title, message, "REQUISITION", requisitionId);
+    }
+
+    private Notification build(User user, String type, String title, String message,
+                               String referenceType, Long referenceId) {
         Notification n = new Notification();
         n.setUser(user);
         n.setType(cut(type, 40));
         n.setTitle(cut(title, 150));
         n.setMessage(cut(message, 500));
-        n.setReferenceType("REQUISITION");
-        n.setReferenceId(requisitionId);
+        n.setReferenceType(referenceType);
+        n.setReferenceId(referenceId);
         return n;
     }
 
