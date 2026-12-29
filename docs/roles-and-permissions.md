@@ -95,3 +95,9 @@ Used when an approved requisition has no PO yet, typically because no catalog su
 3. **Procurement** compares the quotes side by side (prices per item, total incl. 18% GST, delivery days, supplier rating; *Lowest* and *Fastest* are marked) and clicks **Award**. The PO is created with the winning prices and sent to that supplier at once; the others are told they were not selected. The RFQ can also be cancelled while open.
 - Finance can view RFQs (read only). Every step is in the audit log.
 - API: `GET/POST /api/rfqs`, `GET /api/rfqs/{id}`, `POST /api/rfqs/{id}/award/{quoteId}`, `POST /api/rfqs/{id}/cancel`; supplier `GET /api/supplier/quotes`, `POST /api/supplier/quotes/{id}`, `POST /api/supplier/quotes/{id}/decline`.
+
+## Receipts
+
+- **Delivery receipt** (requester, manager and staff): on the request's Journey, as soon as goods arrive. Shows PR, PO, supplier, delivered date, address, tracking and each item's ordered / received / returned quantities. No prices.
+- **Payment receipt** (Finance, Procurement, Admin on *Payments*; the supplier on *Invoices*): for paid invoices. Shows the amount with GST split, method and UTR / cheque number.
+Both open a printable page; *Save as PDF* downloads it.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CircleDashed, X } from "lucide-react";
+import { Check, CircleDashed, Download, X } from "lucide-react";
+import { openDeliveryReceipt } from "../../lib/receipt";
 import api, { unwrap } from "../../api/client";
 import { formatDateTime } from "../../lib/format";
 
@@ -47,6 +48,15 @@ export default function JourneyTimeline({ requisitionId, showPoLink = false, sho
             <span className="rounded-full bg-amber/15 px-3 py-1 font-semibold text-amber-dark">
               Now: {journey.currentLabel}
             </span>
+            {journey.delivery && (
+              <button
+                type="button"
+                onClick={() => openDeliveryReceipt(journey)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1 font-semibold text-ink hover:border-ink"
+              >
+                <Download size={14} aria-hidden="true" /> Delivery receipt
+              </button>
+            )}
             {showPoLink && journey.purchaseOrderId && (
               <Link to={`/purchase-orders/${journey.purchaseOrderId}`} className="font-semibold text-ink underline">
                 Open {journey.poNumber}

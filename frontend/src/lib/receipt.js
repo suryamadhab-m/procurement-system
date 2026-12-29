@@ -88,3 +88,89 @@ export function openReceipt(invoice) {
 </body></html>`);
   win.document.close();
 }
+
+
+// Delivery receipt (goods received note) for the person who asked for the goods.
+// Built from the request's journey: PR, PO, supplier, items ordered / received / returned. No prices.
+export function openDeliveryReceipt(journey) {
+  const d = journey?.delivery;
+  if (!d) return;
+  const win = window.open("", "_blank");
+  if (!win) {
+    window.alert("Allow pop-ups for this site to download the receipt.");
+    return;
+  }
+  const qty = (n) => {
+    const v = Number(n || 0);
+    return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  };
+  const number = `DR-${String(journey.poNumber || d.poNumber).replace(/^PO-/, "")}`;
+  const anyReturned = d.items.some((i) => Number(i.returned) > 0);
+  const rows = d.items.map((i) => `<tr>
+      <td>${esc(i.itemName)}</td>
+      <td class="n">${esc(qty(i.ordered))} ${esc(i.unit)}</td>
+      <td class="n"><b>${esc(qty(i.received))} ${esc(i.unit)}</b></td>
+      <td class="n">${Number(i.returned) > 0 ? `${esc(qty(i.returned))} ${esc(i.unit)}` : "—"}</td>
+    </tr>`).join("");
+  const facts = [
+    ["Request", `${journey.prNumber}`],
+    ["Purchase order", d.poNumber],
+    ["Supplier", d.supplierName],
+    ["Delivered on", d.deliveredAt ? formatDate(d.deliveredAt) : "In parts — not complete yet"],
+    ["Delivered to", d.deliveryAddress],
+    ["Tracking reference", d.trackingReference],
+  ];
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>${esc(number)} · Delivery receipt</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F4F1EA; font-family: "Segoe UI", system-ui, sans-serif; color: #1F2733; }
+  .page { max-width: 720px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 40px 44px; box-shadow: 0 10px 30px -18px rgba(15,26,43,.35); }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0F1A2B; padding-bottom: 18px; }
+  .brand { display: flex; gap: 12px; align-items: center; }
+  .brand b { display: block; font-size: 18px; color: #0F1A2B; }
+  .brand span { font-size: 13px; color: #6B7280; }
+  h1 { margin: 0; font-size: 22px; color: #0F1A2B; text-align: right; }
+  .no { margin-top: 4px; text-align: right; font-size: 13px; color: #6B7280; }
+  .tag { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .06em; }
+  .ok { background: #DCEFE3; color: #14532D; }
+  .part { background: #FCEFD9; color: #8A5410; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .facts { margin-top: 22px; }
+  .facts td { padding: 9px 0; border-bottom: 1px solid #ECE7DC; }
+  .facts td:first-child { color: #6B7280; width: 38%; }
+  .facts td:last-child { font-weight: 600; color: #0F1A2B; }
+  h2 { font-size: 15px; margin: 28px 0 8px; color: #0F1A2B; }
+  .items th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #6B7280; padding: 8px 0; border-bottom: 2px solid #ECE7DC; }
+  .items td { padding: 10px 0; border-bottom: 1px solid #ECE7DC; }
+  .items .n { text-align: right; }
+  footer { margin-top: 28px; font-size: 12px; color: #6B7280; line-height: 1.6; }
+  .actions { text-align: center; margin: 0 0 32px; }
+  button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: 0; background: #0F1A2B; color: #fff; cursor: pointer; }
+  @media print { body { background: #fff; } .page { margin: 0; box-shadow: none; border-radius: 0; } .actions { display: none; } }
+</style></head>
+<body>
+  <div class="page">
+    <header>
+      <div class="brand">${LOGO}<div><b>Enterprise Procurement System</b><span>Goods received</span></div></div>
+      <div><h1>Delivery receipt</h1><div class="no">${esc(number)}</div>
+        <div style="text-align:right"><span class="tag ${d.complete ? "ok" : "part"}">${d.complete ? "DELIVERED" : "PARTLY DELIVERED"}</span></div></div>
+    </header>
+    <table class="facts">${facts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+    <h2>Items</h2>
+    <table class="items">
+      <thead><tr><th>Item</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">Returned</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <footer>
+      ${anyReturned ? "Returned items were rejected at inspection and sent back to the supplier (replacement or credit note).<br>" : ""}
+      This receipt confirms the goods received against ${esc(journey.prNumber)}. Generated on ${esc(formatDate(new Date().toISOString().slice(0, 10)))} · Demo data only.
+    </footer>
+  </div>
+  <div class="actions"><button onclick="window.print()">Download / print (Save as PDF)</button></div>
+  <script>setTimeout(function () { window.print(); }, 300);</script>
+</body></html>`);
+  win.document.close();
+}
