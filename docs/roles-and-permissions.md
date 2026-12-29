@@ -57,3 +57,21 @@ Admin can see and act on every complaint. The person who raised a complaint clos
 - Procurement, Finance, Admin: click a supplier's name on the Suppliers page (`GET /api/suppliers/{id}/scorecard`).
 
 **Low rating → Admin review.** After every evaluation, if an active supplier's rating falls below the review limit (Admin → Settings, default 2.5 / 5), Admin gets a *Review supplier* notification and the scorecard shows *Under review*. The system only flags it; Admin decides whether to suspend.
+
+## Journey timeline (PR and PO pages)
+
+Every requisition and purchase order page shows the whole journey on one line: request created → submitted → each approval level → fully approved → PO sent → supplier accepted → dispatched → delivered → PO closed → supplier paid. Done steps are dark with a tick, the current step pulses amber (with its due date, or "escalated to …"), a rejected or cancelled step is red, and a level that is not needed (e.g. Finance below the limit) is dashed.
+- Whoever can open the requisition can see its journey (employee: own; manager: own department; Procurement, Finance, Admin: all).
+- API: `GET /api/requisitions/{id}/journey`.
+
+## Who can see payment records
+
+| Role | Sees | Can do |
+|---|---|---|
+| Finance | all invoices and payments | approve, reject, pay |
+| Admin | all invoices and payments | same as Finance (backup) |
+| Procurement Officer | all invoices and payments | view only |
+| Supplier | its own invoices only | submit, follow status |
+| Employee / Manager | no payments page | the journey shows "Supplier paid" as the last step, without amounts |
+
+Every submit, approve, reject and pay is recorded in the Audit Log.

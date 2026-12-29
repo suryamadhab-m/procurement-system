@@ -7,6 +7,7 @@ import Dialog from "../components/ui/Dialog";
 import StatusBadge from "../components/ui/StatusBadge";
 import { useToast } from "../components/ui/toastContext";
 import { formatDate, formatINR } from "../lib/format";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const INPUT = "mt-1 h-11 w-full rounded-lg border border-line px-3 outline-none focus:border-amber";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -95,7 +96,7 @@ export default function SupplierInvoices() {
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading invoices…</div>
+        <LoadingCard label="Loading invoices" />
       ) : invoices.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">
           <table className="w-full min-w-[760px] border-collapse text-sm">

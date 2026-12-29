@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import { useToast } from "../components/ui/toastContext";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const EMPTY_FORM = { unitPrice: "", availableQty: "", leadTimeDays: "" };
 
@@ -90,7 +91,7 @@ export default function SupplierCatalog() {
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading catalog…</div>
+        <LoadingCard label="Loading catalog" />
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">
           No active catalog products are linked to your supplier account.

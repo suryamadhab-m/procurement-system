@@ -5,6 +5,7 @@ import Button from "../components/ui/Button";
 import { useToast } from "../components/ui/toastContext";
 import { ROLE_LABELS } from "../lib/roles";
 import { formatINR } from "../lib/format";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const WEIGHTS = [
   { key: "price", label: "Price", hint: "Cheapest total gets full marks" },
@@ -46,7 +47,7 @@ export default function AdminSettings() {
   }, [load]);
 
   if (!settings) {
-    return <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading settings…</div>;
+    return <LoadingCard label="Loading settings" />;
   }
 
   const total = WEIGHTS.reduce((sum, w) => sum + Number(weights[w.key] || 0), 0);

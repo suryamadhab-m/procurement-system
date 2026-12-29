@@ -12,6 +12,7 @@ import { useCurrentUser } from "../components/layout/userContext";
 import ExitRequestsPanel from "../components/suppliers/ExitRequestsPanel";
 import Dialog from "../components/ui/Dialog";
 import ScorecardView from "../components/supplier/ScorecardView";
+import Skeleton from "../components/ui/Skeleton";
 
 const emptyForm = {
   legalName: "",
@@ -444,9 +445,7 @@ export default function Suppliers() {
           </div>
 
           {loading ? (
-              <p className="py-8 text-center text-sm text-muted">
-                Loading suppliers...
-              </p>
+              <Skeleton rows={5} />
           ) : filteredSuppliers.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted">
                 No suppliers found.
@@ -535,9 +534,7 @@ export default function Suppliers() {
               </div>
 
               {catalogLoading ? (
-                  <p className="py-8 text-center text-sm text-muted">
-                    Loading catalog...
-                  </p>
+                  <Skeleton rows={5} />
               ) : catalogItems.length === 0 ? (
                   <p className="py-8 text-center text-sm text-muted">
                     No catalog items found.

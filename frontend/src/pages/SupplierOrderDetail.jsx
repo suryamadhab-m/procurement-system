@@ -5,6 +5,7 @@ import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
 import PoChat from "../components/po/PoChat";
 import { useToast } from "../components/ui/toastContext";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const STEPS = [
   { status: "SENT", label: "Sent" },
@@ -134,7 +135,7 @@ export default function SupplierOrderDetail() {
   };
 
   if (loading) {
-    return <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading order…</div>;
+    return <LoadingCard label="Loading order" />;
   }
 
   if (error || !order) {

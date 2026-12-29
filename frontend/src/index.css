@@ -59,3 +59,14 @@ body {
     to   { background-position: -50% 0; }
   }
 }
+
+/* Timeline: the current stage gently pulses */
+@media (prefers-reduced-motion: no-preference) {
+  .journey-pulse {
+    animation: journey-pulse 1.8s ease-out infinite;
+  }
+  @keyframes journey-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(233, 162, 59, 0.55); }
+    100% { box-shadow: 0 0 0 10px rgba(233, 162, 59, 0); }
+  }
+}
