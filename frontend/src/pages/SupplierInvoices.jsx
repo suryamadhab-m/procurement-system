@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { FilePlus } from "lucide-react";
+import { Download, FilePlus } from "lucide-react";
+import { openReceipt } from "../lib/receipt";
 import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
@@ -130,9 +131,15 @@ export default function SupplierInvoices() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-text">
-                    {invoice.status === "PAID"
-                      ? `${invoice.paymentMethod} · ${invoice.paymentReference} · ${formatDate(invoice.paidOn)}`
-                      : invoice.status === "APPROVED" ? "Approved, payment due" : "—"}
+                    {invoice.status === "PAID" ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>{invoice.paymentMethod} · {invoice.paymentReference} · {formatDate(invoice.paidOn)}</span>
+                        <button type="button" onClick={() => openReceipt(invoice)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink hover:border-ink">
+                          <Download size={13} aria-hidden="true" /> Receipt
+                        </button>
+                      </span>
+                    ) : invoice.status === "APPROVED" ? "Approved, payment due" : "—"}
                   </td>
                 </tr>
               ))}
