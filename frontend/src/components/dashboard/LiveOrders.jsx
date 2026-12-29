@@ -10,7 +10,7 @@ import Button from "../ui/Button";
 import { formatDate } from "../../lib/format";
 import Skeleton from "../ui/Skeleton";
 
-const POLL_INTERVAL = 15000;
+const POLL_INTERVAL = 5000;   // refresh every 5 s so supplier updates show almost at once
 const HIGHLIGHT_DURATION = 2000;
 
 const STATUS_STEPS = [
@@ -58,10 +58,16 @@ function getStepIndex(status) {
   return STATUS_STEPS.findIndex((step) => step.key === status);
 }
 
-function getProgress(order) {
-  const progress = Number(order.progressPercent ?? 0);
+// Order progress follows the steps: Sent 0% → Accepted 25% → Processing 50% → Dispatched 75% → Delivered 100%.
+// While goods arrive in parts, the last 25% fills with the share delivered (5 of 10 → 87.5%).
+const STEP_PERCENT = { SENT: 0, CONFIRMED: 25, PROCESSING: 50, DISPATCHED: 75, DELIVERED: 100, CLOSED: 100 };
 
-  return Math.min(100, Math.max(0, progress));
+function getProgress(order) {
+  if (order.status === "PARTIALLY_DELIVERED") {
+    const delivered = Math.min(100, Math.max(0, Number(order.progressPercent ?? 0)));
+    return 75 + (delivered * 25) / 100;
+  }
+  return STEP_PERCENT[order.status] ?? 0;
 }
 
 function StatusChip({ status, count }) {
@@ -200,7 +206,7 @@ function LiveOrderRow({ order, highlighted, onClick }) {
         <div>
           <div className="mb-2 flex items-center justify-between gap-3 text-xs">
             <span className="font-medium text-muted">
-              Delivery progress
+              Order progress
             </span>
 
             <span className="font-bold tabular-nums text-ink">
@@ -210,21 +216,28 @@ function LiveOrderRow({ order, highlighted, onClick }) {
           </div>
 
           <div
-            className="h-2 overflow-hidden rounded-full bg-sand"
+            className="h-3.5 overflow-hidden rounded-full border border-line bg-line-soft"
             role="progressbar"
             aria-valuenow={progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`Delivery progress ${progress}%`}
+            aria-label={`Order progress ${progress}%`}
           >
             <div
-              className="h-full rounded-full bg-amber transition-all duration-500"
+              className={`h-full rounded-full transition-[width] duration-700 ease-out ${
+                progress >= 100 ? "bg-success" : progress > 0 ? "progress-stripes bg-amber-dark" : "bg-transparent"
+              }`}
               style={{ width: `${progress}%` }}
             />
           </div>
 
-          <p className="mb-0 mt-1.5 text-right text-xs font-semibold text-muted">
-            {progress.toFixed(1)}%
+          <p className={`mb-0 mt-1.5 text-right text-sm font-bold tabular-nums ${
+            progress >= 100 ? "text-success" : progress > 0 ? "text-amber-dark" : "text-muted"
+          }`}>
+            {Number.isInteger(progress) ? progress : progress.toFixed(1)}%
+            {order.status === "DISPATCHED" && (
+              <span className="ml-1 font-semibold text-muted">· on the way</span>
+            )}
           </p>
         </div>
 
