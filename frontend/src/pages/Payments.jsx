@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleCheck, CircleX, IndianRupee } from "lucide-react";
+import { CircleCheck, CircleX, Download, IndianRupee } from "lucide-react";
+import { openReceipt } from "../lib/receipt";
 import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
@@ -175,7 +176,10 @@ export default function Payments() {
                     {canAct && invoice.status === "APPROVED" && (
                       <Button variant="success" className="h-9" icon={IndianRupee} onClick={() => open(invoice, "pay")}>Record payment</Button>
                     )}
-                    {(!canAct || ["PAID", "REJECTED"].includes(invoice.status)) && <span className="text-xs text-muted">—</span>}
+                    {invoice.status === "PAID" && (
+                      <Button variant="secondary" className="h-9" icon={Download} onClick={() => openReceipt(invoice)}>Receipt</Button>
+                    )}
+                    {invoice.status !== "PAID" && (!canAct || invoice.status === "REJECTED") && <span className="text-xs text-muted">—</span>}
                   </td>
                 </tr>
               ))}
