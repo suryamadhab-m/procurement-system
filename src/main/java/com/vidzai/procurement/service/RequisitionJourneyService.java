@@ -58,13 +58,16 @@ public class RequisitionJourneyService {
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PoStatusHistoryRepository historyRepository;
     private final InvoiceRepository invoiceRepository;
+    private final com.vidzai.procurement.repository.GoodsReturnRepository returnRepository;
 
     public RequisitionJourneyService(RequisitionService requisitionService,
                                      PurchaseRequisitionRepository requisitionRepository,
                                      ApprovalStepRepository stepRepository,
                                      PurchaseOrderRepository purchaseOrderRepository,
                                      PoStatusHistoryRepository historyRepository,
-                                     InvoiceRepository invoiceRepository) {
+                                     InvoiceRepository invoiceRepository,
+                                     com.vidzai.procurement.repository.GoodsReturnRepository returnRepository) {
+        this.returnRepository = returnRepository;
         this.requisitionService = requisitionService;
         this.requisitionRepository = requisitionRepository;
         this.stepRepository = stepRepository;
@@ -222,7 +225,34 @@ public class RequisitionJourneyService {
             currentLabel = "Completed";
         }
         return new JourneyResponse(pr.getId(), pr.getPrNumber(), po != null ? po.getId() : null,
-                po != null ? po.getPoNumber() : null, currentLabel, stages);
+                po != null ? po.getPoNumber() : null, currentLabel, stages, delivery(po));
+    }
+
+    /** The delivery receipt: only once something has been received on a PO that was not cancelled. */
+    private JourneyResponse.Delivery delivery(PurchaseOrder po) {
+        if (po == null || po.getStatus() == PoStatus.CANCELLED) {
+            return null;
+        }
+        boolean anyReceived = po.getItems().stream()
+                .anyMatch(i -> i.getReceivedQuantity() != null && i.getReceivedQuantity().signum() > 0);
+        if (!anyReceived) {
+            return null;
+        }
+        java.util.Map<Long, java.math.BigDecimal> returned = new java.util.HashMap<>();
+        returnRepository.findByPurchaseOrder_IdOrderByCreatedAtDesc(po.getId()).stream()
+                // a dispute closed without replacement or credit note means the goods stayed with us
+                .filter(r -> !(r.getStatus() == com.vidzai.procurement.entity.ReturnStatus.CLOSED && r.getResolution() == null))
+                .filter(r -> r.getStatus() != com.vidzai.procurement.entity.ReturnStatus.DISPUTED)
+                .forEach(r -> returned.merge(r.getItem().getId(), r.getQuantity(), java.math.BigDecimal::add));
+        List<JourneyResponse.Delivery.Item> items = po.getItems().stream()
+                .map(i -> new JourneyResponse.Delivery.Item(i.getItemName(), i.getUnit(), i.getQuantity(),
+                        i.getReceivedQuantity() == null ? java.math.BigDecimal.ZERO : i.getReceivedQuantity(),
+                        returned.getOrDefault(i.getId(), java.math.BigDecimal.ZERO)))
+                .toList();
+        boolean complete = po.getStatus() == PoStatus.DELIVERED || po.getStatus() == PoStatus.CLOSED;
+        return new JourneyResponse.Delivery(po.getPoNumber(),
+                po.getSupplier() != null ? po.getSupplier().getLegalName() : null,
+                po.getDeliveredAt(), complete, po.getDeliveryAddress(), po.getTrackingReference(), items);
     }
 
     private void addPoStage(List<Stage> stages, String key, String label, boolean done, LocalDateTime at, String note) {

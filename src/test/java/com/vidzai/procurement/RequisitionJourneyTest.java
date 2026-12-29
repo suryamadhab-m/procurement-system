@@ -59,6 +59,7 @@ class RequisitionJourneyTest {
         assertThat(journey.stages().get(1).state()).isEqualTo("CURRENT");
         assertThat(journey.currentLabel()).isEqualTo("Submit for approval");
         assertThat(journey.purchaseOrderId()).isNull();
+        assertThat(journey.delivery()).isNull();                                   // nothing delivered yet
     }
 
     @Test
@@ -96,6 +97,14 @@ class RequisitionJourneyTest {
         assertThat(state(journey, "DELIVERED")).isEqualTo("DONE");
         assertThat(state(journey, "CLOSED")).isEqualTo("CURRENT");                     // next: Procurement closes it
         assertThat(state(journey, "PAID")).isEqualTo("UPCOMING");
+
+        // Delivery receipt for the requester: what arrived, no prices
+        assertThat(journey.delivery()).isNotNull();
+        assertThat(journey.delivery().complete()).isTrue();
+        assertThat(journey.delivery().poNumber()).isEqualTo(po.getPoNumber());
+        assertThat(journey.delivery().items().get(0).received())
+                .isEqualByComparingTo(po.getItems().get(0).getQuantity());
+        assertThat(journey.delivery().items().get(0).returned()).isEqualByComparingTo("0");
     }
 
     @Test

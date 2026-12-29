@@ -13,7 +13,26 @@ public record JourneyResponse(
         Long purchaseOrderId,
         String poNumber,
         String currentLabel,
-        List<Stage> stages) {
+        List<Stage> stages,
+        Delivery delivery) {
+
+    /**
+     * Delivery receipt for the requester, once goods have arrived (null before that). No prices.
+     * returned = quantity sent back to the supplier at inspection (not counting disputes settled in its favour).
+     */
+    public record Delivery(
+            String poNumber,
+            String supplierName,
+            LocalDateTime deliveredAt,
+            boolean complete,
+            String deliveryAddress,
+            String trackingReference,
+            List<Item> items) {
+
+        public record Item(String itemName, String unit, java.math.BigDecimal ordered,
+                           java.math.BigDecimal received, java.math.BigDecimal returned) {
+        }
+    }
 
     public record Stage(
             String key,
