@@ -499,3 +499,35 @@ CREATE TABLE IF NOT EXISTS po_messages (
     CONSTRAINT fk_po_message_po     FOREIGN KEY (po_id)     REFERENCES purchase_orders (id),
     CONSTRAINT fk_po_message_sender FOREIGN KEY (sender_id) REFERENCES users (id)
 );
+
+-- ---------------------------------------------------------------------
+-- J. INSPECTION AND RETURNS (goods rejected after delivery)
+-- REQUESTED → ACCEPTED (supplier: replacement or credit note) or DISPUTED → CLOSED (procurement)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS goods_returns (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    return_number     VARCHAR(30)   NOT NULL,
+    po_id             BIGINT        NOT NULL,
+    po_item_id        BIGINT        NOT NULL,
+    quantity          DECIMAL(12,2) NOT NULL,
+    reason            VARCHAR(30)   NOT NULL,
+    details           VARCHAR(500),
+    status            VARCHAR(20)   NOT NULL DEFAULT 'REQUESTED',
+    resolution        VARCHAR(20),
+    supplier_note     VARCHAR(500),
+    closing_note      VARCHAR(500),
+    raised_by         BIGINT        NOT NULL,
+    closed_by         BIGINT,
+    created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responded_at      TIMESTAMP     NULL,
+    closed_at         TIMESTAMP     NULL,
+    CONSTRAINT uq_return_number      UNIQUE (return_number),
+    CONSTRAINT chk_return_quantity   CHECK (quantity > 0),
+    CONSTRAINT chk_return_reason     CHECK (reason IN ('DAMAGED','WRONG_ITEM','QUALITY_ISSUE','EXPIRED','OTHER')),
+    CONSTRAINT chk_return_status     CHECK (status IN ('REQUESTED','ACCEPTED','DISPUTED','CLOSED')),
+    CONSTRAINT chk_return_resolution CHECK (resolution IS NULL OR resolution IN ('REPLACEMENT','CREDIT_NOTE')),
+    CONSTRAINT fk_return_po          FOREIGN KEY (po_id)      REFERENCES purchase_orders (id),
+    CONSTRAINT fk_return_item        FOREIGN KEY (po_item_id) REFERENCES po_items (id),
+    CONSTRAINT fk_return_raised      FOREIGN KEY (raised_by)  REFERENCES users (id),
+    CONSTRAINT fk_return_closed      FOREIGN KEY (closed_by)  REFERENCES users (id)
+);

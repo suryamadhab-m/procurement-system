@@ -76,3 +76,13 @@ Every requisition and purchase order page shows the whole journey on one line: r
 | Employee / Manager | no payments page | the journey shows "Supplier paid" as the last step, without amounts |
 
 Every submit, approve, reject and pay is recorded in the Audit Log.
+
+## Inspection and returns
+
+After delivery (partly or fully delivered, before the PO is closed), the Procurement Officer or Admin inspects the goods on the PO page and can **reject goods**: item, quantity, reason (damaged, wrong item, quality issue, expired, other) and a note. This creates a return `RET-YYYY-NNNNN` and notifies the supplier.
+- **Supplier** (My orders → the order): accepts it with a **replacement** or a **credit note**, or **disputes** it with a reason.
+- **Procurement** closes it when settled: replacement received, credit note received, or the dispute decided.
+- **Invoices:** returned goods cannot be invoiced while the return is open. A credit note keeps them out for good; a received replacement makes them billable again.
+- **Closing the PO** is blocked while a return is open.
+- Finance can see the returns on a PO (read only). Every step is in the audit log.
+- API: `GET/POST /api/returns/po/{poId}`, `POST /api/returns/{id}/close`, supplier `GET /api/supplier/returns/po/{poId}`, `POST /api/supplier/returns/{id}/respond`.

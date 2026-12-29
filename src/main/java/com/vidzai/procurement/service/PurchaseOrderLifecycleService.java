@@ -36,6 +36,7 @@ public class PurchaseOrderLifecycleService {
     private final AuditLogService auditLogService;
     private final SupplierUserRepository supplierUserRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final GoodsReturnService goodsReturnService;   // a PO with an open return cannot be closed
 
     public PurchaseOrderLifecycleService(
             PurchaseOrderRepository purchaseOrderRepository,
@@ -47,7 +48,9 @@ public class PurchaseOrderLifecycleService {
             NotificationService notificationService,
             AuditLogService auditLogService,
             SupplierUserRepository supplierUserRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            GoodsReturnService goodsReturnService) {
+        this.goodsReturnService = goodsReturnService;
 
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.requisitionRepository = requisitionRepository;
@@ -249,6 +252,7 @@ public class PurchaseOrderLifecycleService {
         PurchaseOrder po = getPurchaseOrder(poId);
 
         requireStatus(po, PoStatus.DELIVERED);
+        goodsReturnService.requireNoOpenReturns(po.getId());
 
         var requisition = po.getRequisition();
 

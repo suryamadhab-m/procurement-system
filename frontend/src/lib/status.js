@@ -45,6 +45,11 @@ const STATUSES = {
 
   // Invoices
   PAID: ["Paid", "#DCEFE3", "#14532D"],
+
+  // Goods returns
+  REQUESTED: ["Waiting for supplier", "#FCEFD9", "#8A5410"],
+  ACCEPTED: ["Accepted", "#E3E8F0", "#26385A"],
+  DISPUTED: ["Disputed", "#F4DCD6", "#7A1F12"],
 };
 
 // statusInfo("PARTIALLY_DELIVERED") -> { label: "Partially delivered", bg: "#FCEFD9", fg: "#8A5410" }

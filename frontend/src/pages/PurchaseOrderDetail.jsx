@@ -9,6 +9,7 @@ import Button from "../components/ui/Button";
 import StatusBadge from "../components/ui/StatusBadge";
 import PoActions from "../components/po/PoActions";
 import PoChat from "../components/po/PoChat";
+import ReturnsPanel from "../components/po/ReturnsPanel";
 import JourneyTimeline from "../components/ui/JourneyTimeline";
 import { useCurrentUser } from "../components/layout/userContext";
 import { useToast } from "../components/ui/toastContext";
@@ -442,6 +443,16 @@ export default function PurchaseOrderDetail() {
                 </Button>
               </div>
             </Card>
+        )}
+
+        {["PARTIALLY_DELIVERED", "DELIVERED", "CLOSED"].includes(po.status) && (
+            <ReturnsPanel
+                poId={po.id ?? id}
+                items={po.items || []}
+                canRaise={canChat && ["PARTIALLY_DELIVERED", "DELIVERED"].includes(po.status)}
+                canClose={canChat}
+                onChange={loadPurchaseOrder}
+            />
         )}
 
         {canChat && <PoChat poId={po.id ?? id} otherSide={po.supplierName || "supplier"} />}

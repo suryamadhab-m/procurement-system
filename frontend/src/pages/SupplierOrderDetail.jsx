@@ -4,6 +4,7 @@ import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
 import PoChat from "../components/po/PoChat";
+import ReturnsPanel from "../components/po/ReturnsPanel";
 import { useToast } from "../components/ui/toastContext";
 import { LoadingCard } from "../components/ui/Skeleton";
 
@@ -316,6 +317,10 @@ export default function SupplierOrderDetail() {
             )}
           </section>
         </div>
+      )}
+
+      {["PARTIALLY_DELIVERED", "DELIVERED", "CLOSED"].includes(order.status) && (
+        <ReturnsPanel poId={id} mode="supplier" />
       )}
 
       <PoChat poId={id} otherSide="the procurement team" />
