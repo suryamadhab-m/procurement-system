@@ -86,7 +86,7 @@ export default function Layout() {
   if (isSupplier) {
     return (
       <UserContext.Provider value={user}>
-        <div className="min-h-screen bg-sand">
+        <div className="min-h-screen">
           <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-white px-6 py-4">
             <div className="flex items-center gap-2.5">
               <Logo size={36} />
