@@ -4,6 +4,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
       MYSQL_DATABASE: procurement_db
+      TZ: Asia/Kolkata                 # India time for NOW() / CURRENT_TIMESTAMP
     volumes:
       - dbdata:/var/lib/mysql
     healthcheck:
@@ -23,6 +24,8 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Kolkata                 # timestamps in India time, not UTC
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Kolkata"
       DB_HOST: db
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
