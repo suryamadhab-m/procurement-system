@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * What the approval endpoints use.
@@ -38,18 +40,28 @@ public class ApprovalService {
     }
 
     /**
-     * The approver's queue: PENDING steps where the user has the step's role,
-     * the step is assigned to them (or to nobody), and it is not their own requisition.
-     * Oldest deadline first.
+     * The approver's queue: PENDING steps the user can act on (their role and assignment, a step escalated to
+     * them, or a colleague's step they cover during leave), never their own requisition. Oldest deadline first.
      */
     @Transactional(readOnly = true)
     public List<PendingApprovalResponse> pendingFor(Long userId) {
         User user = userAccessService.requireUser(userId);
         return stepRepository.findByStatusOrderByDueAtAsc(StepStatus.PENDING).stream()
-                .filter(step -> user.hasRole(step.getApproverRole().getName()))
-                .filter(step -> step.getAssignedTo() == null || step.getAssignedTo().getId().equals(userId))
                 .filter(step -> !step.getRequisition().getRequester().getId().equals(userId))
-                .map(PendingApprovalResponse::from)
+                .map(step -> {
+                    boolean direct = approvalEngineService.canActDirectly(step, user);
+                    boolean escalated = approvalEngineService.isEscalatedTo(step, user);
+                    Optional<User> delegator = direct ? Optional.empty() : approvalEngineService.delegatorFor(step, user);
+                    if (!direct && !escalated && delegator.isEmpty()) {
+                        return null;
+                    }
+                    PendingApprovalResponse response = PendingApprovalResponse.from(step);
+                    response.setEscalated(step.getEscalatedTo() != null);
+                    response.setEscalatedToMe(escalated && !direct);
+                    response.setOnBehalfOf(delegator.map(User::getFullName).orElse(null));
+                    return response;
+                })
+                .filter(Objects::nonNull)
                 .toList();
     }
 

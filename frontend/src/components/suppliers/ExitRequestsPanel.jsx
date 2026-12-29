@@ -6,6 +6,7 @@ import StatusBadge from "../ui/StatusBadge";
 import FilterChips from "../ui/FilterChips";
 import { useToast } from "../ui/toastContext";
 import { formatDate } from "../../lib/format";
+import { LoadingCard } from "../ui/Skeleton";
 
 const FILTERS = [
   { value: "PENDING", label: "Pending" },
@@ -69,7 +70,7 @@ export default function ExitRequestsPanel({ canDecide, onChanged }) {
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading requests…</div>
+        <LoadingCard label="Loading requests" />
       ) : requests.length === 0 ? (
         <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">No exit requests.</div>
       ) : (

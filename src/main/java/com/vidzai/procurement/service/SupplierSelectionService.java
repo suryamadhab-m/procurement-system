@@ -1,6 +1,7 @@
 
 package com.vidzai.procurement.service;
 
+import com.vidzai.procurement.dto.SelectionWeights;
 import com.vidzai.procurement.entity.PurchaseRequisition;
 import com.vidzai.procurement.entity.Supplier;
 import com.vidzai.procurement.entity.SupplierStatus;
@@ -64,15 +65,23 @@ public class SupplierSelectionService {
     private final SupplierRepository supplierRepository;
     private final SupplierProductRepository supplierProductRepository;
     private final SupplierPerformanceRepository supplierPerformanceRepository;
+    private final SettingsService settingsService;   // Admin-editable weights (null in plain unit tests)
 
     public SupplierSelectionService(
             SupplierRepository supplierRepository,
             SupplierProductRepository supplierProductRepository,
-            SupplierPerformanceRepository supplierPerformanceRepository
+            SupplierPerformanceRepository supplierPerformanceRepository,
+            SettingsService settingsService
     ) {
         this.supplierRepository = supplierRepository;
         this.supplierProductRepository = supplierProductRepository;
         this.supplierPerformanceRepository = supplierPerformanceRepository;
+        this.settingsService = settingsService;
+    }
+
+    /** Weights from Admin settings, or the defaults 40 / 30 / 20 / 10. */
+    private SelectionWeights weights() {
+        return settingsService == null ? SelectionWeights.DEFAULT : settingsService.weights();
     }
 
     @Transactional(readOnly = true)
@@ -246,10 +255,11 @@ public class SupplierSelectionService {
         double delivery = ((double) fastestLeadDays
                 / candidate.leadDays()) * 100.0;
 
-        double score = (price * 0.40)
-                + (rating * 0.30)
-                + (onTime * 0.20)
-                + (delivery * 0.10);
+        SelectionWeights w = weights();
+        double score = (price * w.price()
+                + rating * w.rating()
+                + onTime * w.onTime()
+                + delivery * w.delivery()) / 100.0;
 
         return new SupplierScore(
                 candidate.supplier(),

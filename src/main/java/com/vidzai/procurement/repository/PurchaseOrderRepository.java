@@ -37,6 +37,8 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     /** True if this requisition already has a PO that is not CANCELLED (one open PO per requisition). */
     boolean existsByRequisition_IdAndStatusNot(Long requisitionId, PoStatus status);
 
+    List<PurchaseOrder> findByRequisition_IdOrderByCreatedAtDesc(Long requisitionId);
+
     @EntityGraph(attributePaths = {"requisition.department", "requisition.category", "supplier"})
     @Query("select po from PurchaseOrder po "
             + "where po.status <> :excludedStatus and po.orderDate between :fromDate and :toDate")

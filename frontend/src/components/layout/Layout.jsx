@@ -17,6 +17,7 @@ import MenuBadge from "./MenuBadge";
 import NotificationBell from "./NotificationBell";
 import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
+import Logo from "../ui/Logo";
 
 export default function Layout() {
   const token = getAuthToken();
@@ -88,9 +89,7 @@ export default function Layout() {
         <div className="min-h-screen bg-sand">
           <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-white px-6 py-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-amber font-display font-bold text-ink">
-                EP
-              </div>
+              <Logo size={36} />
               <div>
                 <div className="font-display text-base font-semibold text-ink">Supplier portal</div>
                 <div className="text-xs text-muted">Enterprise Procurement System</div>

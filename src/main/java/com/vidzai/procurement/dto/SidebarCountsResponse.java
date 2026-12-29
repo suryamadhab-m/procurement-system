@@ -9,6 +9,7 @@ package com.vidzai.procurement.dto;
  *  - supplierDecisions:         for Admin, new suppliers to approve plus exit requests to decide
  *  - complaintsWaiting:         complaints this user must handle, or confirm after they were resolved
  *  - invoicesToProcess:         for Finance/Admin, invoices to check or to pay
+ *  - unreadMessages:            PO chat messages from the other side not read yet
  */
 public record SidebarCountsResponse(
         long pendingApprovals,
@@ -17,5 +18,6 @@ public record SidebarCountsResponse(
         long newSupplierOrders,
         long supplierDecisions,
         long complaintsWaiting,
-        long invoicesToProcess) {
+        long invoicesToProcess,
+        long unreadMessages) {
 }

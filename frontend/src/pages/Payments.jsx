@@ -9,6 +9,7 @@ import FilterChips from "../components/ui/FilterChips";
 import { useToast } from "../components/ui/toastContext";
 import { useCurrentUser } from "../components/layout/userContext";
 import { formatDate, formatINR } from "../lib/format";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const FILTERS = [
   { value: "SUBMITTED", label: "To check" },
@@ -122,7 +123,7 @@ export default function Payments() {
       />
 
       {loading ? (
-        <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading invoices…</div>
+        <LoadingCard label="Loading invoices" />
       ) : shown.length === 0 ? (
         <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">No invoices here.</div>
       ) : (

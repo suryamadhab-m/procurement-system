@@ -9,6 +9,7 @@ const EMPTY = {
   supplierDecisions: 0,
   complaintsWaiting: 0,
   invoicesToProcess: 0,
+  unreadMessages: 0,
 };
 const REFRESH_MS = 30000;
 
@@ -97,9 +98,13 @@ export function badgeFor(path, counts, poOnRequisitions) {
         urgent: false,
       };
     case "/purchase-orders":
-      return { count: counts.purchaseOrderUpdates, urgent: false };
+      // PO news + unread supplier chat messages; red when a supplier is waiting for a reply
+      return {
+        count: counts.purchaseOrderUpdates + (counts.unreadMessages ?? 0),
+        urgent: (counts.unreadMessages ?? 0) > 0,
+      };
     case "/supplier/orders":
-      return { count: counts.newSupplierOrders, urgent: true };
+      return { count: counts.newSupplierOrders + (counts.unreadMessages ?? 0), urgent: true };
     case "/suppliers":
       return { count: counts.supplierDecisions, urgent: true };
     case "/complaints":

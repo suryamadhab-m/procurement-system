@@ -7,6 +7,7 @@ import Dialog from "../components/ui/Dialog";
 import StatusBadge from "../components/ui/StatusBadge";
 import { useToast } from "../components/ui/toastContext";
 import { formatDate } from "../lib/format";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 const INPUT = "mt-1 h-11 w-full rounded-lg border border-line px-3 outline-none focus:border-amber";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -64,7 +65,7 @@ export default function SupplierPartnership() {
   };
 
   if (!data) {
-    return <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading…</div>;
+    return <LoadingCard label="Loading" />;
   }
 
   return (

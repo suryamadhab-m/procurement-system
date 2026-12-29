@@ -9,6 +9,7 @@ import FilterChips from "../components/ui/FilterChips";
 import { useToast } from "../components/ui/toastContext";
 import { useCurrentUser } from "../components/layout/userContext";
 import { formatDate, formatDateTime } from "../lib/format";
+import { LoadingCard } from "../components/ui/Skeleton";
 
 // Category → who handles it (same rule as the backend)
 const CATEGORIES = [
@@ -132,7 +133,7 @@ export default function Complaints() {
       />
 
       {loading ? (
-        <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">Loading complaints…</div>
+        <LoadingCard label="Loading complaints" />
       ) : shown.length === 0 ? (
         <div className="rounded-xl border border-line bg-white p-6 text-sm text-muted">No complaints here.</div>
       ) : (

@@ -8,6 +8,7 @@ import { useToast } from "../components/ui/toastContext";
 import { useCurrentUser } from "../components/layout/userContext";
 import { formatINR, formatDate, formatDateTime } from "../lib/format";
 import PageHeader from "../components/ui/PageHeader";
+import JourneyTimeline from "../components/ui/JourneyTimeline";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import StatusBadge from "../components/ui/StatusBadge";
@@ -92,10 +93,10 @@ export default function RequisitionDetail() {
         <PageHeader title="Loading…" subtitle="Fetching requisition details" />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i}><div className="h-16 animate-pulse rounded-lg bg-line-soft" /></Card>
+            <Card key={i}><div className="shimmer h-16 rounded-lg" /></Card>
           ))}
         </div>
-        <Card><div className="h-72 animate-pulse rounded-lg bg-line-soft" /></Card>
+        <Card><div className="shimmer h-72 rounded-lg" /></Card>
       </div>
     );
   }
@@ -173,6 +174,13 @@ export default function RequisitionDetail() {
           </div>
         </Card>
       </div>
+
+      {/* Whole journey: approvals → PO → delivery → payment (reloads when the status changes) */}
+      <JourneyTimeline
+        key={`${requisition.id}-${requisition.status}`}
+        requisitionId={requisition.id}
+        showPoLink={Boolean(me?.roles?.some((r) => ["PROCUREMENT_OFFICER", "FINANCE", "ADMIN"].includes(r)))}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

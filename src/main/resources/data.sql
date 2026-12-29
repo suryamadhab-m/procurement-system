@@ -172,3 +172,13 @@ WHERE u.employee_code LIKE 'SUPU-%';
 -- Milestone 4: demo password Demo@123 for every seeded demo user (FAKE data only)
 UPDATE users SET password_hash = '$2a$10$Sq0UQWvFRovimvC56vQfyOeNB9nhrJjdkN3wN6beH4.Z5H7OxjiTi'
  WHERE password_hash = 'NOT_SET';
+
+-- Admin settings: supplier scoring weights (must add up to 100), automatic escalation,
+-- and the rating (out of 5) below which Admin is asked to review a supplier
+INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES
+ ('SELECTION_WEIGHT_PRICE', '40'),
+ ('SELECTION_WEIGHT_RATING', '30'),
+ ('SELECTION_WEIGHT_ONTIME', '20'),
+ ('SELECTION_WEIGHT_DELIVERY', '10'),
+ ('ESCALATION_ENABLED', 'true'),
+ ('SUPPLIER_REVIEW_RATING', '2.5');

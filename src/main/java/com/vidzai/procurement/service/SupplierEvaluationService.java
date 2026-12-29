@@ -27,16 +27,19 @@ public class SupplierEvaluationService {
     private final SupplierPerformanceRepository performanceRepository;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final SupplierScorecardService scorecardService;   // asks Admin to review a low-rated supplier
 
     public SupplierEvaluationService(
             PurchaseOrderRepository purchaseOrderRepository,
             SupplierPerformanceRepository performanceRepository,
             UserRepository userRepository,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            SupplierScorecardService scorecardService) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.performanceRepository = performanceRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.scorecardService = scorecardService;
     }
 
     @Transactional
@@ -105,6 +108,8 @@ public class SupplierEvaluationService {
                 userId,
                 "PO " + po.getPoNumber()
                         + " evaluated. Overall score: " + overallScore);
+
+        scorecardService.checkForReview(supplier, userId);
 
         return toResponse(saved);
     }

@@ -9,4 +9,6 @@ public interface ApprovalRuleRepository extends JpaRepository<ApprovalRule, Long
 
     /** Active rules in level order: L1, L2, L3. */
     List<ApprovalRule> findByActiveTrueOrderByApprovalLevelAsc();
+
+    List<ApprovalRule> findAllByOrderByApprovalLevelAsc();
 }

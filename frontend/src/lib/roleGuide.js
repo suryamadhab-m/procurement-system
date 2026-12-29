@@ -17,6 +17,7 @@ export const ROLE_GUIDE = [
     demo: "Anita Rao · anita.rao@demo.local",
     can: [
       "Level 1 approval for requests from their own department",
+      "Hand approvals to a colleague while on leave (delegation)",
       "See live orders and reports for their department",
       "Raise requisitions and complaints",
     ],
@@ -57,6 +58,8 @@ export const ROLE_GUIDE = [
       "Approve or reject newly registered suppliers; reactivate suppliers",
       "Approve or reject a supplier's request to end the partnership",
       "Manage users and roles",
+      "Settings: supplier scoring weights, approval limits and deadlines, escalation on/off",
+      "Receives approvals that pass their deadline (escalation)",
       "Handle portal and other complaints, and act on any complaint",
       "Everything Procurement and Finance can do, plus the audit log",
     ],

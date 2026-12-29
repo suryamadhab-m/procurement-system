@@ -52,6 +52,7 @@ public class ApprovalEngineService {
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;          // Milestone 4
+    private final DelegationService delegationService;               // approvals handed over during leave
 
     public ApprovalEngineService(ApprovalRuleRepository ruleRepository,
                                  ApprovalStepRepository stepRepository,
@@ -59,7 +60,8 @@ public class ApprovalEngineService {
                                  BudgetService budgetService,
                                  AuditLogService auditLogService,
                                  NotificationService notificationService,
-                                 ApplicationEventPublisher eventPublisher) {
+                                 ApplicationEventPublisher eventPublisher,
+                                 DelegationService delegationService) {
         this.ruleRepository = ruleRepository;
         this.stepRepository = stepRepository;
         this.userAccessService = userAccessService;
@@ -67,6 +69,7 @@ public class ApprovalEngineService {
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
         this.eventPublisher = eventPublisher;
+        this.delegationService = delegationService;
     }
 
     // ------------------------------------------------------------------ start
@@ -147,12 +150,14 @@ public class ApprovalEngineService {
         User approver = checkCanAct(step, userId);
         PurchaseRequisition requisition = step.getRequisition();
 
+        String note = actingNote(step, approver);
         step.setStatus(StepStatus.APPROVED);
-        step.setComments(blankToNull(comments));
+        step.setComments(blankToNull(withNote(comments, note)));
         step.setActedBy(approver);
         step.setActedAt(LocalDateTime.now());
         stepRepository.saveAndFlush(step);
-        auditLogService.log("REQUISITION", requisition.getId(), "APPROVE_L" + step.getApprovalLevel(), userId, comments);
+        auditLogService.log("REQUISITION", requisition.getId(), "APPROVE_L" + step.getApprovalLevel(), userId,
+                withNote(comments, note));
 
         Optional<ApprovalStep> next = stepRepository.findFirstByRequisition_IdAndStatusOrderByApprovalLevelAsc(
                 requisition.getId(), StepStatus.WAITING);
@@ -202,7 +207,7 @@ public class ApprovalEngineService {
         PurchaseRequisition requisition = step.getRequisition();
 
         step.setStatus(stepStatus);
-        step.setComments(comments.trim());
+        step.setComments(withNote(comments.trim(), actingNote(step, approver)));
         step.setActedBy(approver);
         step.setActedAt(LocalDateTime.now());
 
@@ -240,12 +245,18 @@ public class ApprovalEngineService {
         return step;
     }
 
-    /** The acting user, or 403: no self-approval, must have the step's role, must be the assigned user if set. */
+    /**
+     * The acting user, or 403. No self-approval. Allowed when the user has the step's role (and is the assigned
+     * user if set), or the step was escalated to them, or an approver who could act handed their approvals to them.
+     */
     private User checkCanAct(ApprovalStep step, Long userId) {
         User user = userAccessService.requireUser(userId);
         PurchaseRequisition requisition = step.getRequisition();
         if (requisition.getRequester().getId().equals(userId)) {
             throw new ForbiddenActionException("You cannot approve your own requisition.");
+        }
+        if (canActDirectly(step, user) || isEscalatedTo(step, user) || delegatorFor(step, user).isPresent()) {
+            return user;
         }
         String roleName = step.getApproverRole().getName();
         if (!user.hasRole(roleName)) {
@@ -255,6 +266,43 @@ public class ApprovalEngineService {
             throw new ForbiddenActionException("This step is assigned to " + step.getAssignedTo().getFullName() + ".");
         }
         return user;
+    }
+
+    /** Has the step's role and, if the step is assigned, is that person. */
+    public boolean canActDirectly(ApprovalStep step, User user) {
+        return user.hasRole(step.getApproverRole().getName())
+                && (step.getAssignedTo() == null || step.getAssignedTo().getId().equals(user.getId()));
+    }
+
+    public boolean isEscalatedTo(ApprovalStep step, User user) {
+        return step.getEscalatedTo() != null && step.getEscalatedTo().getId().equals(user.getId());
+    }
+
+    /** The colleague whose approvals this user covers for this step, if any (never the requester). */
+    public Optional<User> delegatorFor(ApprovalStep step, User user) {
+        Long requesterId = step.getRequisition().getRequester().getId();
+        return delegationService.activeDelegatorsFor(user.getId()).stream()
+                .filter(from -> !from.getId().equals(requesterId))
+                .filter(from -> canActDirectly(step, from))
+                .findFirst();
+    }
+
+    /** "(on behalf of Anita Rao)" or "(escalated to Admin)" when the user is not the normal approver. */
+    private String actingNote(ApprovalStep step, User user) {
+        if (canActDirectly(step, user)) {
+            return null;
+        }
+        if (isEscalatedTo(step, user)) {
+            return "(escalated to " + user.getFullName() + ")";
+        }
+        return delegatorFor(step, user).map(from -> "(on behalf of " + from.getFullName() + ")").orElse(null);
+    }
+
+    private String withNote(String comments, String note) {
+        if (note == null) {
+            return comments;
+        }
+        return comments == null || comments.isBlank() ? note : comments.trim() + " " + note;
     }
 
     private boolean matchesScope(ApprovalRule rule, PurchaseRequisition requisition) {

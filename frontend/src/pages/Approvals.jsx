@@ -18,6 +18,7 @@ import Button from "../components/ui/Button";
 import StatusBadge from "../components/ui/StatusBadge";
 import Dialog from "../components/ui/Dialog";
 import Card from "../components/ui/Card";
+import DelegationPanel from "../components/approvals/DelegationPanel";
 
 const DIALOG_TITLE = {
     approve: "Approve requisition",
@@ -110,6 +111,16 @@ export default function Approvals() {
                         <div className="max-w-[16rem] truncate text-xs text-muted" title={r.title}>
                             {r.title}
                         </div>
+                        {r.onBehalfOf && (
+                            <span className="mt-1 inline-block rounded-full bg-[#E8EEF9] px-2 py-0.5 text-xs font-semibold text-[#1E3A8A]">
+                                For {r.onBehalfOf}
+                            </span>
+                        )}
+                        {r.escalatedToMe && (
+                            <span className="mt-1 inline-block rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
+                                Escalated to you
+                            </span>
+                        )}
                     </div>
                 ),
             },
@@ -157,7 +168,7 @@ export default function Approvals() {
                         </div>
                         {r.overdue && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">
-                <AlertCircle size={12} /> Overdue
+                <AlertCircle size={12} /> {r.escalated ? "Overdue · escalated" : "Overdue"}
               </span>
                         )}
                     </div>
@@ -214,6 +225,8 @@ export default function Approvals() {
                     </Button>
                 }
             />
+
+            <DelegationPanel onChanged={reload} />
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Card className="p-4">

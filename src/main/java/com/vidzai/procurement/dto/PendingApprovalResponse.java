@@ -27,6 +27,9 @@ public class PendingApprovalResponse {
     private String approverRole;
     private LocalDateTime dueAt;
     private boolean overdue;
+    private boolean escalated;      // deadline passed and sent to Admin
+    private boolean escalatedToMe;  // the viewer is the Admin it was escalated to
+    private String onBehalfOf;      // the viewer covers this for a colleague on leave
 
     public static PendingApprovalResponse from(ApprovalStep step) {
         PurchaseRequisition pr = step.getRequisition();

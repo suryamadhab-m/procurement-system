@@ -41,7 +41,11 @@ function targetFor(notification, isSupplier) {
   if (type.startsWith("SUPPLIER_") && !type.startsWith("SUPPLIER_PO_")) {
     return isSupplier ? "/supplier/partnership" : "/suppliers";
   }
-  if (isSupplier) return "/supplier/orders";
+  if (isSupplier) {
+    return notification.referenceType === "PURCHASE_ORDER" && notification.referenceId
+      ? `/supplier/orders/${notification.referenceId}`
+      : "/supplier/orders";
+  }
   if (!notification.referenceId) return null;
   if (notification.referenceType === "PURCHASE_ORDER") return `/purchase-orders/${notification.referenceId}`;
   if (notification.referenceType === "REQUISITION") return `/requisitions/${notification.referenceId}`;

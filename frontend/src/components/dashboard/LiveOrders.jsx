@@ -8,6 +8,7 @@ import Card from "../ui/Card";
 import EmptyState from "../ui/EmptyState";
 import Button from "../ui/Button";
 import { formatDate } from "../../lib/format";
+import Skeleton from "../ui/Skeleton";
 
 const POLL_INTERVAL = 15000;
 const HIGHLIGHT_DURATION = 2000;
@@ -446,9 +447,7 @@ export default function LiveOrders() {
       )}
 
       {loading && orders.length === 0 ? (
-        <div className="py-10 text-center text-sm text-muted">
-          Loading live purchase orders...
-        </div>
+        <Skeleton rows={3} />
       ) : orders.length === 0 ? (
         <EmptyState
           title="No open purchase orders"

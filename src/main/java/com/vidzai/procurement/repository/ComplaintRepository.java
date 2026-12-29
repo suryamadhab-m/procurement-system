@@ -10,4 +10,6 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     List<Complaint> findAllByOrderByCreatedAtDesc();
 
     long countByComplaintNumberStartingWith(String prefix);
+
+    long countBySupplier_Id(Long supplierId);
 }
