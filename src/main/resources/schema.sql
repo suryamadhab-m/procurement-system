@@ -457,3 +457,29 @@ CREATE TABLE IF NOT EXISTS invoices (
     CONSTRAINT fk_invoice_reviewed  FOREIGN KEY (reviewed_by)  REFERENCES users (id),
     CONSTRAINT fk_invoice_paid      FOREIGN KEY (paid_by)      REFERENCES users (id)
 );
+
+-- ---------------------------------------------------------------------
+-- H. ADMIN SETTINGS AND APPROVAL DELEGATION
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key   VARCHAR(60)  NOT NULL PRIMARY KEY,   -- e.g. SELECTION_WEIGHT_PRICE
+    setting_value VARCHAR(200) NOT NULL,
+    updated_by    BIGINT,
+    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS approval_delegations (
+    id           BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    from_user_id BIGINT       NOT NULL,             -- approver who is away
+    to_user_id   BIGINT       NOT NULL,             -- colleague who approves meanwhile
+    start_date   DATE         NOT NULL,
+    end_date     DATE         NOT NULL,
+    reason       VARCHAR(200),
+    active       BOOLEAN      NOT NULL DEFAULT TRUE, -- FALSE once cancelled
+    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_delegation_dates CHECK (end_date >= start_date),
+    CONSTRAINT chk_delegation_users CHECK (from_user_id <> to_user_id),
+    CONSTRAINT fk_delegation_from FOREIGN KEY (from_user_id) REFERENCES users (id),
+    CONSTRAINT fk_delegation_to   FOREIGN KEY (to_user_id)   REFERENCES users (id)
+);

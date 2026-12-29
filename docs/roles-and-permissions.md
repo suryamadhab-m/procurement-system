@@ -12,10 +12,10 @@ The system has **six roles**. Every page checks the role in the frontend, and ev
 | Role | Demo user | Can do | Cannot do |
 |---|---|---|---|
 | **Employee** | Rahul Sharma | Raise and follow requisitions; get dispatch and delivery updates; raise complaints | Approve; see POs, suppliers or payments |
-| **Manager** | Anita Rao | Level 1 approval for their own department; department reports and live orders; raise requisitions and complaints | Create POs; manage suppliers or payments |
+| **Manager** | Anita Rao | Level 1 approval for their own department; hand approvals to a colleague while on leave; department reports and live orders; raise requisitions and complaints | Create POs; manage suppliers or payments |
 | **Procurement Officer** | Vikram Das | Level 2 approval; watch automatic POs and create a PO by hand when no supplier has stock; register, suspend and blacklist suppliers; manage catalogs; evaluate suppliers; handle delivery, quality and supplier-conduct complaints; view invoices | Approve new suppliers; approve or pay invoices; audit log |
 | **Finance** | Neha Gupta | Level 3 approval (this triggers the automatic PO); check invoices against PO and goods received, approve or reject; record payments (NEFT, RTGS, IMPS, cheque); handle payment complaints; budgets, reports, audit log | Create POs; manage suppliers |
-| **Admin** | System Admin | Approve or reject new suppliers; reactivate suppliers; decide supplier exit requests; users and roles; handle portal and other complaints and act on any complaint; everything Procurement and Finance can do | Act as a supplier in the portal |
+| **Admin** | System Admin | Approve or reject new suppliers; reactivate suppliers; decide supplier exit requests; users and roles; **Settings** (supplier scoring weights, approval limits and deadlines, escalation); receives overdue approvals; handle portal and other complaints and act on any complaint; everything Procurement and Finance can do | Act as a supplier in the portal |
 | **Supplier** | Sanjay Mohanty (Apex IT) | Own orders only: accept, process, dispatch, record deliveries; own catalog; submit invoices and follow payment; raise complaints; ask to end the partnership | See other suppliers' data or company pages |
 
 ## Key decisions and who makes them
@@ -38,3 +38,9 @@ The system has **six roles**. Every page checks the role in the frontend, and ev
 | Portal / app issue, other | Admin |
 
 Admin can see and act on every complaint. The person who raised a complaint closes it, or reopens it if the problem remains.
+
+## Deadlines, escalation and delegation
+
+- **Deadlines:** each approval level has a deadline in hours (Admin → Settings). Level 1 and 2: 48 h, level 3: 72 h by default.
+- **Escalation:** every 15 minutes the system checks for approvals past their deadline. The approver gets a reminder and the step is escalated to the Admin, who can approve, reject or return it. The action is recorded as "(escalated to …)". Admin can switch this off or run the check at once.
+- **Delegation:** an approver going on leave hands their approvals to a colleague with the same role, or to an Admin, for chosen dates (Approvals → Hand over approvals). The colleague sees those approvals marked "For …", and the action is recorded "(on behalf of …)".
