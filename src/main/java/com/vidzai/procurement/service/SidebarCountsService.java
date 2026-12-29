@@ -32,6 +32,7 @@ public class SidebarCountsService {
     private final ComplaintService complaintService;
     private final InvoiceService invoiceService;
     private final PoMessageService poMessageService;
+    private final RfqService rfqService;
 
     public SidebarCountsService(UserAccessService userAccessService,
                                 ApprovalService approvalService,
@@ -42,7 +43,8 @@ public class SidebarCountsService {
                                 SupplierExitService supplierExitService,
                                 ComplaintService complaintService,
                                 InvoiceService invoiceService,
-                                PoMessageService poMessageService) {
+                                PoMessageService poMessageService,
+                                RfqService rfqService) {
         this.userAccessService = userAccessService;
         this.approvalService = approvalService;
         this.notificationRepository = notificationRepository;
@@ -53,6 +55,7 @@ public class SidebarCountsService {
         this.complaintService = complaintService;
         this.invoiceService = invoiceService;
         this.poMessageService = poMessageService;
+        this.rfqService = rfqService;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +82,8 @@ public class SidebarCountsService {
 
         return new SidebarCountsResponse(pendingApprovals, requisitionUpdates, purchaseOrderUpdates,
                 newSupplierOrders, supplierDecisions, complaintsWaiting, invoicesToProcess,
-                poMessageService.unreadFor(user));
+                poMessageService.unreadFor(user),
+                rfqService.badgeFor(user));
     }
 
     /** The user opened the page, so its updates count as seen. Returns the new counts. */

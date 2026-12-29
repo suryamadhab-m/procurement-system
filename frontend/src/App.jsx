@@ -23,6 +23,8 @@ import AdminSettings from "./pages/AdminSettings";
 import SupplierInvoices from "./pages/SupplierInvoices";
 import SupplierPartnership from "./pages/SupplierPartnership";
 import SupplierScorecard from "./pages/SupplierScorecard";
+import Quotations from "./pages/Quotations";
+import SupplierQuotations from "./pages/SupplierQuotations";
 
 export default function App() {
   return (
@@ -41,6 +43,7 @@ export default function App() {
         <Route path="/purchase-orders/new" element={<PurchaseOrderNew />} />
         <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
         <Route path="/suppliers" element={<Suppliers />} />
+        <Route path="/quotations" element={<Quotations />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/audit-log" element={<AuditLog />} />
         <Route path="/payments" element={<Payments />} />
@@ -54,6 +57,7 @@ export default function App() {
         <Route path="/supplier/complaints" element={<Complaints />} />
         <Route path="/supplier/partnership" element={<SupplierPartnership />} />
         <Route path="/supplier/scorecard" element={<SupplierScorecard />} />
+        <Route path="/supplier/quotations" element={<SupplierQuotations />} />
       </Route>
 
       {/* Any other address (including /) goes to the dashboard, or to sign-in if nobody is signed in */}

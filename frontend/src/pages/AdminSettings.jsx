@@ -133,7 +133,7 @@ export default function AdminSettings() {
           <input type="checkbox" checked={escalation} onChange={(e) => setEscalation(e.target.checked)} className="h-4 w-4" />
           <span>
             <b className="text-ink">Escalate overdue approvals to Admin</b>
-            <span className="block text-xs text-muted">Checked every 15 minutes. The approver also gets a reminder.</span>
+            <span className="block text-xs text-muted">Checked every 15 minutes. The approver is reminded when 75% of the time is used, and again when it is overdue.</span>
           </span>
         </label>
 

@@ -10,6 +10,7 @@ package com.vidzai.procurement.dto;
  *  - complaintsWaiting:         complaints this user must handle, or confirm after they were resolved
  *  - invoicesToProcess:         for Finance/Admin, invoices to check or to pay
  *  - unreadMessages:            PO chat messages from the other side not read yet
+ *  - quoteRequests:             supplier: quotation requests not answered; Procurement/Admin: open RFQs with quotes in
  */
 public record SidebarCountsResponse(
         long pendingApprovals,
@@ -19,5 +20,6 @@ public record SidebarCountsResponse(
         long supplierDecisions,
         long complaintsWaiting,
         long invoicesToProcess,
-        long unreadMessages) {
+        long unreadMessages,
+        long quoteRequests) {
 }

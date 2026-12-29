@@ -42,6 +42,7 @@ Admin can see and act on every complaint. The person who raised a complaint clos
 ## Deadlines, escalation and delegation
 
 - **Deadlines:** each approval level has a deadline in hours (Admin → Settings). Level 1 and 2: 48 h, level 3: 72 h by default.
+- **Due-soon reminder:** when 75% of a step's time is used (e.g. 36 h of 48 h), the approver gets one "Due soon" reminder. Clicking it opens Approvals.
 - **Escalation:** every 15 minutes the system checks for approvals past their deadline. The approver gets a reminder and the step is escalated to the Admin, who can approve, reject or return it. The action is recorded as "(escalated to …)". Admin can switch this off or run the check at once.
 - **Delegation:** an approver going on leave hands their approvals to a colleague with the same role, or to an Admin, for chosen dates (Approvals → Hand over approvals). The colleague sees those approvals marked "For …", and the action is recorded "(on behalf of …)".
 
@@ -75,3 +76,22 @@ Every requisition and purchase order page shows the whole journey on one line: r
 | Employee / Manager | no payments page | the journey shows "Supplier paid" as the last step, without amounts |
 
 Every submit, approve, reject and pay is recorded in the Audit Log.
+
+## Inspection and returns
+
+After delivery (partly or fully delivered, before the PO is closed), the Procurement Officer or Admin inspects the goods on the PO page and can **reject goods**: item, quantity, reason (damaged, wrong item, quality issue, expired, other) and a note. This creates a return `RET-YYYY-NNNNN` and notifies the supplier.
+- **Supplier** (My orders → the order): accepts it with a **replacement** or a **credit note**, or **disputes** it with a reason.
+- **Procurement** closes it when settled: replacement received, credit note received, or the dispute decided.
+- **Invoices:** returned goods cannot be invoiced while the return is open. A credit note keeps them out for good; a received replacement makes them billable again.
+- **Closing the PO** is blocked while a return is open.
+- Finance can see the returns on a PO (read only). Every step is in the audit log.
+- API: `GET/POST /api/returns/po/{poId}`, `POST /api/returns/{id}/close`, supplier `GET /api/supplier/returns/po/{poId}`, `POST /api/supplier/returns/{id}/respond`.
+
+## Quotations (RFQ)
+
+Used when an approved requisition has no PO yet, typically because no catalog supplier had every item in stock (the automatic PO was skipped and Procurement was notified).
+1. **Procurement Officer / Admin** → *Quotations → Request quotations* (or *Request quotations* on the requisition page): choose the requisition, 2–5 active suppliers, the last date for quotes and an optional note. This creates `RFQ-YYYY-NNNNN`; the suppliers are notified.
+2. **Supplier** → *Quotations* in the portal: enters a unit price (before GST) for every item and the delivery time, or declines. It can revise its quote until the last date. **Quotes are sealed:** a supplier never sees another supplier's prices.
+3. **Procurement** compares the quotes side by side (prices per item, total incl. 18% GST, delivery days, supplier rating; *Lowest* and *Fastest* are marked) and clicks **Award**. The PO is created with the winning prices and sent to that supplier at once; the others are told they were not selected. The RFQ can also be cancelled while open.
+- Finance can view RFQs (read only). Every step is in the audit log.
+- API: `GET/POST /api/rfqs`, `GET /api/rfqs/{id}`, `POST /api/rfqs/{id}/award/{quoteId}`, `POST /api/rfqs/{id}/cancel`; supplier `GET /api/supplier/quotes`, `POST /api/supplier/quotes/{id}`, `POST /api/supplier/quotes/{id}/decline`.

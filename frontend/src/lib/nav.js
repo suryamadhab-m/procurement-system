@@ -1,6 +1,6 @@
 import {
   ChartColumn, ClipboardCheck, Factory, FileText, IndianRupee, LayoutDashboard, MessageSquareText, ScrollText,
-  Settings, ShieldCheck, ShoppingCart,
+  Scale, Settings, ShieldCheck, ShoppingCart,
 } from "lucide-react";
 
 const APPROVERS = ["MANAGER", "PROCUREMENT_OFFICER", "FINANCE", "ADMIN"];
@@ -12,6 +12,7 @@ export const NAV_ITEMS = [
   { path: "/requisitions", label: "Requisitions", icon: FileText },
   { path: "/approvals", label: "Approvals", icon: ClipboardCheck, roles: APPROVERS },
   { path: "/purchase-orders", label: "Purchase Orders", icon: ShoppingCart, roles: PROCUREMENT },
+  { path: "/quotations", label: "Quotations", icon: Scale, roles: PROCUREMENT },
   { path: "/suppliers", label: "Suppliers", icon: Factory, roles: PROCUREMENT },
   { path: "/reports", label: "Reports", icon: ChartColumn, roles: APPROVERS },
   { path: "/payments", label: "Payments", icon: IndianRupee, roles: PROCUREMENT },
@@ -24,6 +25,7 @@ export const NAV_ITEMS = [
 // Supplier portal menu (top bar)
 export const SUPPLIER_NAV = [
   { path: "/supplier/orders", label: "My orders" },
+  { path: "/supplier/quotations", label: "Quotations" },
   { path: "/supplier/catalog", label: "My catalog" },
   { path: "/supplier/invoices", label: "Invoices" },
   { path: "/supplier/scorecard", label: "Scorecard" },

@@ -131,7 +131,8 @@ public class RequisitionJourneyService {
             return finish(pr, null, stages);
         }
 
-        boolean approved = status == RequisitionStatus.APPROVED;
+        // After the PO is made the request moves on to CONVERTED_TO_PO, which is still "approved"
+        boolean approved = status == RequisitionStatus.APPROVED || status == RequisitionStatus.CONVERTED_TO_PO;
         stages.add(new Stage("APPROVED", "Fully approved", approved ? DONE : UPCOMING, null, null,
                 approved ? "Budget committed" : null));
         if (!approved) {

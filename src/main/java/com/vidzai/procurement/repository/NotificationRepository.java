@@ -16,6 +16,9 @@ public interface NotificationRepository
     // Retained original method name for AuditNotificationServiceTest
     List<Notification> findByUser_IdOrderByCreatedAtDesc(Long userId);
 
+    /** True if this exact notice was already sent (used so a "due soon" reminder goes out only once). */
+    boolean existsByTypeAndReferenceIdAndTitle(String type, Long referenceId, String title);
+
     // Used by the unread notification count endpoint
     long countByUserIdAndReadFalse(Long userId);
 

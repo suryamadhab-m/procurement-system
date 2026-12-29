@@ -499,3 +499,84 @@ CREATE TABLE IF NOT EXISTS po_messages (
     CONSTRAINT fk_po_message_po     FOREIGN KEY (po_id)     REFERENCES purchase_orders (id),
     CONSTRAINT fk_po_message_sender FOREIGN KEY (sender_id) REFERENCES users (id)
 );
+
+-- ---------------------------------------------------------------------
+-- J. INSPECTION AND RETURNS (goods rejected after delivery)
+-- REQUESTED → ACCEPTED (supplier: replacement or credit note) or DISPUTED → CLOSED (procurement)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS goods_returns (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    return_number     VARCHAR(30)   NOT NULL,
+    po_id             BIGINT        NOT NULL,
+    po_item_id        BIGINT        NOT NULL,
+    quantity          DECIMAL(12,2) NOT NULL,
+    reason            VARCHAR(30)   NOT NULL,
+    details           VARCHAR(500),
+    status            VARCHAR(20)   NOT NULL DEFAULT 'REQUESTED',
+    resolution        VARCHAR(20),
+    supplier_note     VARCHAR(500),
+    closing_note      VARCHAR(500),
+    raised_by         BIGINT        NOT NULL,
+    closed_by         BIGINT,
+    created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responded_at      TIMESTAMP     NULL,
+    closed_at         TIMESTAMP     NULL,
+    CONSTRAINT uq_return_number      UNIQUE (return_number),
+    CONSTRAINT chk_return_quantity   CHECK (quantity > 0),
+    CONSTRAINT chk_return_reason     CHECK (reason IN ('DAMAGED','WRONG_ITEM','QUALITY_ISSUE','EXPIRED','OTHER')),
+    CONSTRAINT chk_return_status     CHECK (status IN ('REQUESTED','ACCEPTED','DISPUTED','CLOSED')),
+    CONSTRAINT chk_return_resolution CHECK (resolution IS NULL OR resolution IN ('REPLACEMENT','CREDIT_NOTE')),
+    CONSTRAINT fk_return_po          FOREIGN KEY (po_id)      REFERENCES purchase_orders (id),
+    CONSTRAINT fk_return_item        FOREIGN KEY (po_item_id) REFERENCES po_items (id),
+    CONSTRAINT fk_return_raised      FOREIGN KEY (raised_by)  REFERENCES users (id),
+    CONSTRAINT fk_return_closed      FOREIGN KEY (closed_by)  REFERENCES users (id)
+);
+
+-- ---------------------------------------------------------------------
+-- K. REQUEST FOR QUOTATION (RFQ): Procurement asks several suppliers for prices,
+--    each supplier quotes (sealed: suppliers never see each other's prices), the best quote becomes the PO
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS rfqs (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    rfq_number        VARCHAR(30)   NOT NULL,
+    requisition_id    BIGINT        NOT NULL,
+    note              VARCHAR(500),
+    due_date          DATE          NOT NULL,
+    status            VARCHAR(20)   NOT NULL DEFAULT 'OPEN',
+    created_by        BIGINT        NOT NULL,
+    po_id             BIGINT,
+    created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    awarded_at        TIMESTAMP     NULL,
+    CONSTRAINT uq_rfq_number   UNIQUE (rfq_number),
+    CONSTRAINT chk_rfq_status  CHECK (status IN ('OPEN','AWARDED','CANCELLED')),
+    CONSTRAINT fk_rfq_pr       FOREIGN KEY (requisition_id) REFERENCES purchase_requisitions (id),
+    CONSTRAINT fk_rfq_creator  FOREIGN KEY (created_by)     REFERENCES users (id),
+    CONSTRAINT fk_rfq_po       FOREIGN KEY (po_id)          REFERENCES purchase_orders (id)
+);
+
+CREATE TABLE IF NOT EXISTS rfq_quotes (
+    id                BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    rfq_id            BIGINT        NOT NULL,
+    supplier_id       BIGINT        NOT NULL,
+    status            VARCHAR(20)   NOT NULL DEFAULT 'INVITED',
+    delivery_days     INT,
+    note              VARCHAR(500),
+    total_amount      DECIMAL(15,2),                    -- including 18% GST
+    submitted_at      TIMESTAMP     NULL,
+    CONSTRAINT uq_rfq_supplier    UNIQUE (rfq_id, supplier_id),
+    CONSTRAINT chk_quote_status   CHECK (status IN ('INVITED','SUBMITTED','DECLINED','AWARDED','LOST')),
+    CONSTRAINT chk_quote_days     CHECK (delivery_days IS NULL OR delivery_days BETWEEN 1 AND 365),
+    CONSTRAINT fk_quote_rfq       FOREIGN KEY (rfq_id)      REFERENCES rfqs (id),
+    CONSTRAINT fk_quote_supplier  FOREIGN KEY (supplier_id) REFERENCES suppliers (id)
+);
+
+CREATE TABLE IF NOT EXISTS rfq_quote_lines (
+    id                  BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    quote_id            BIGINT        NOT NULL,
+    requisition_item_id BIGINT        NOT NULL,
+    unit_price          DECIMAL(15,2) NOT NULL,
+    CONSTRAINT uq_quote_line      UNIQUE (quote_id, requisition_item_id),
+    CONSTRAINT chk_quote_price    CHECK (unit_price > 0),
+    CONSTRAINT fk_line_quote      FOREIGN KEY (quote_id)            REFERENCES rfq_quotes (id),
+    CONSTRAINT fk_line_item       FOREIGN KEY (requisition_item_id) REFERENCES requisition_items (id)
+);

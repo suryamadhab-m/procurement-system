@@ -57,12 +57,16 @@ public class InvoiceService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
+    private final GoodsReturnService goodsReturnService;   // returned goods are not billable
+
     public InvoiceService(InvoiceRepository invoiceRepository,
                           PurchaseOrderRepository purchaseOrderRepository,
                           SupplierUserRepository supplierUserRepository,
                           UserAccessService userAccessService,
                           NotificationService notificationService,
-                          AuditLogService auditLogService) {
+                          AuditLogService auditLogService,
+                          GoodsReturnService goodsReturnService) {
+        this.goodsReturnService = goodsReturnService;
         this.invoiceRepository = invoiceRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierUserRepository = supplierUserRepository;
@@ -225,11 +229,15 @@ public class InvoiceService {
 
     // ---------- helpers ----------
 
-    /** Value of goods received so far, with GST: Σ received qty × unit price × (1 + tax %). */
+    /**
+     * Value of goods received so far, with GST: Σ (received − returned) qty × unit price × (1 + tax %).
+     * Returned goods stay out until the return is settled with a replacement; a credit note keeps them out.
+     */
     BigDecimal receivedValue(PurchaseOrder po) {
         BigDecimal total = BigDecimal.ZERO;
         for (PoItem item : po.getItems()) {
             BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+            received = received.subtract(goodsReturnService.heldQuantity(item)).max(BigDecimal.ZERO);
             BigDecimal tax = item.getTaxPercent() == null ? BigDecimal.ZERO : item.getTaxPercent();
             BigDecimal net = received.multiply(item.getUnitPrice());
             total = total.add(net.add(net.multiply(tax).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP)));
