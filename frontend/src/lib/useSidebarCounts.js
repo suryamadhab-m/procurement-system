@@ -10,6 +10,7 @@ const EMPTY = {
   complaintsWaiting: 0,
   invoicesToProcess: 0,
   unreadMessages: 0,
+  quoteRequests: 0,
 };
 const REFRESH_MS = 30000;
 
@@ -110,6 +111,9 @@ export function badgeFor(path, counts, poOnRequisitions) {
     case "/complaints":
     case "/supplier/complaints":
       return { count: counts.complaintsWaiting, urgent: true };
+    case "/quotations":
+    case "/supplier/quotations":
+      return { count: counts.quoteRequests ?? 0, urgent: true };
     case "/payments":
       return { count: counts.invoicesToProcess, urgent: true };
     default:

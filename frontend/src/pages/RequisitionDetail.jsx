@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { X, Send, ChevronRight, CheckCircle, AlertCircle, Clock, User, FileText, Wallet, Calendar, AlertTriangle, Ban } from "lucide-react";
+import { X, Send, ChevronRight, CheckCircle, AlertCircle, Clock, User, FileText, Wallet, Calendar, AlertTriangle, Ban, Scale } from "lucide-react";
 import { errorMessage } from "../api/client";
 import { getRequisition, submitRequisition, cancelRequisition } from "../api/requisitions";
 import { getApprovalHistory } from "../api/approvals";
@@ -115,6 +115,9 @@ export default function RequisitionDetail() {
   const isOwner = requisition.requesterName === me?.fullName;
   const canSubmit = isOwner && ["DRAFT", "RETURNED"].includes(requisition.status);
   const canCancel = isOwner && ["DRAFT", "RETURNED", "PENDING_MANAGER"].includes(requisition.status);
+  // Approved but no PO yet (e.g. no catalog supplier had it in stock): Procurement can ask suppliers to quote
+  const canRequestQuotes = requisition.status === "APPROVED"
+    && Boolean(me?.roles?.some((r) => r === "PROCUREMENT_OFFICER" || r === "ADMIN"));
 
   return (
     <div className="space-y-6 p-6">
@@ -126,6 +129,9 @@ export default function RequisitionDetail() {
             <Button variant="secondary" onClick={() => navigate("/requisitions")}>Back</Button>
             {canSubmit && (
               <Button icon={Send} onClick={handleSubmit} loading={busy}>Submit for approval</Button>
+            )}
+            {canRequestQuotes && (
+              <Button icon={Scale} onClick={() => navigate(`/quotations?pr=${requisition.id}`)}>Request quotations</Button>
             )}
             {canCancel && (
               <Button variant="danger" icon={X} onClick={() => setShowCancel(true)} disabled={busy}>Cancel</Button>

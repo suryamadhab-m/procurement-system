@@ -86,3 +86,12 @@ After delivery (partly or fully delivered, before the PO is closed), the Procure
 - **Closing the PO** is blocked while a return is open.
 - Finance can see the returns on a PO (read only). Every step is in the audit log.
 - API: `GET/POST /api/returns/po/{poId}`, `POST /api/returns/{id}/close`, supplier `GET /api/supplier/returns/po/{poId}`, `POST /api/supplier/returns/{id}/respond`.
+
+## Quotations (RFQ)
+
+Used when an approved requisition has no PO yet, typically because no catalog supplier had every item in stock (the automatic PO was skipped and Procurement was notified).
+1. **Procurement Officer / Admin** → *Quotations → Request quotations* (or *Request quotations* on the requisition page): choose the requisition, 2–5 active suppliers, the last date for quotes and an optional note. This creates `RFQ-YYYY-NNNNN`; the suppliers are notified.
+2. **Supplier** → *Quotations* in the portal: enters a unit price (before GST) for every item and the delivery time, or declines. It can revise its quote until the last date. **Quotes are sealed:** a supplier never sees another supplier's prices.
+3. **Procurement** compares the quotes side by side (prices per item, total incl. 18% GST, delivery days, supplier rating; *Lowest* and *Fastest* are marked) and clicks **Award**. The PO is created with the winning prices and sent to that supplier at once; the others are told they were not selected. The RFQ can also be cancelled while open.
+- Finance can view RFQs (read only). Every step is in the audit log.
+- API: `GET/POST /api/rfqs`, `GET /api/rfqs/{id}`, `POST /api/rfqs/{id}/award/{quoteId}`, `POST /api/rfqs/{id}/cancel`; supplier `GET /api/supplier/quotes`, `POST /api/supplier/quotes/{id}`, `POST /api/supplier/quotes/{id}/decline`.

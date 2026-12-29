@@ -50,6 +50,12 @@ const STATUSES = {
   REQUESTED: ["Waiting for supplier", "#FCEFD9", "#8A5410"],
   ACCEPTED: ["Accepted", "#E3E8F0", "#26385A"],
   DISPUTED: ["Disputed", "#F4DCD6", "#7A1F12"],
+
+  // Quotations (RFQ)
+  AWARDED: ["Awarded", "#DCEFE3", "#14532D"],
+  INVITED: ["Waiting for quote", "#FCEFD9", "#8A5410"],
+  DECLINED: ["Declined", "#EFE9DD", "#4A4436"],
+  LOST: ["Not selected", "#E5E7EB", "#1F2937"],
 };
 
 // statusInfo("PARTIALLY_DELIVERED") -> { label: "Partially delivered", bg: "#FCEFD9", fg: "#8A5410" }
