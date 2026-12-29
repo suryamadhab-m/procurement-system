@@ -4,14 +4,46 @@ import axios from "axios";
 const api = axios.create({ baseURL: "http://localhost:8080/api" });
 const TOKEN_KEY = "authToken";
 
-export const getAuthToken = () => localStorage.getItem(TOKEN_KEY);
-
-export const setAuthToken = (token) => {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.removeItem("userId");
+// The sign-in token is kept per browser tab (sessionStorage), so every tab has its own session:
+// sign in as Rahul in one tab, Anita in another and Apex (supplier) in a third, and each keeps working
+// on its own. Signing out, or a session ending, affects only that tab. A new tab starts at the sign-in page.
+const tabStore = {
+  get(key) {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      sessionStorage.setItem(key, value);
+    } catch {
+      // storage blocked: the user simply signs in again after a reload
+    }
+  },
+  remove(key) {
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      // nothing to remove
+    }
+  },
 };
 
-export const clearAuthToken = () => localStorage.removeItem(TOKEN_KEY);
+// Older versions kept one shared token for all tabs in localStorage; remove it so tabs cannot share it.
+try {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem("userId");
+} catch {
+  // storage blocked
+}
+
+export const getAuthToken = () => tabStore.get(TOKEN_KEY);
+
+export const setAuthToken = (token) => tabStore.set(TOKEN_KEY, token);
+
+export const clearAuthToken = () => tabStore.remove(TOKEN_KEY);
 
 // Send the authenticated user's token with every API request.
 api.interceptors.request.use((config) => {
