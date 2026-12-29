@@ -96,7 +96,7 @@ export default function SupplierQuotations() {
           const d = drafts[q.quoteId] ?? { prices: {}, deliveryDays: "", note: "" };
           const complete = q.items.every((i) => Number(d.prices[i.id]) > 0) && Number(d.deliveryDays) >= 1;
           return (
-            <section key={q.quoteId} className="rounded-2xl border border-line bg-white p-5">
+            <section key={q.quoteId} className="fade-up rounded-2xl border border-line bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="m-0 font-display text-lg font-bold text-ink">{q.rfqNumber} · {q.title}</p>

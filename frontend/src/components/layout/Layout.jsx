@@ -119,7 +119,7 @@ export default function Layout() {
               <UserSwitcher user={user} />
             </div>
           </header>
-          <main className="mx-auto max-w-7xl px-6 py-8">
+          <main key={pathname} className="fade-up mx-auto max-w-7xl px-6 py-8">
             <Outlet />
           </main>
         </div>

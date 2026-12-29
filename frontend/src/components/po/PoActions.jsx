@@ -17,6 +17,7 @@ export default function PoActions({
                                       onClose,
                                       onCancel,
                                       onRateSupplier,
+                                      supplierName,
                                       loading = false,
                                   }) {
     return (
@@ -44,12 +45,19 @@ export default function PoActions({
 
             {status === "SENT" && (
                 <>
+                    {/* The supplier accepts in its own portal; this button is only for an
+                        acceptance that came by phone or email */}
+                    <p className="m-0 flex basis-full items-center gap-2 text-sm text-muted">
+                        <span className="journey-pulse inline-block h-2.5 w-2.5 rounded-full bg-amber" aria-hidden="true" />
+                        Waiting for {supplierName || "the supplier"} to accept in the supplier portal.
+                    </p>
                     <Button
+                        variant="secondary"
                         icon={CheckCircle}
                         onClick={onConfirm}
                         loading={loading}
                     >
-                        Confirm PO
+                        Supplier accepted by phone/email
                     </Button>
 
                     <Button

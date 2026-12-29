@@ -476,7 +476,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${employeeOnly ? "xl:grid-cols-2" : "lg:grid-cols-3"}`} aria-label="Key metrics">        <StatCard
+      <section className={`stagger grid grid-cols-1 gap-4 sm:grid-cols-2 ${employeeOnly ? "xl:grid-cols-2" : "lg:grid-cols-3"}`} aria-label="Key metrics">        <StatCard
           title="My pending approvals"
           value={summary.myPendingApprovals}
           icon={ClipboardList}

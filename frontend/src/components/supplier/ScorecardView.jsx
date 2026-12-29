@@ -11,7 +11,7 @@ function Tile({ icon: Icon, label, value, hint, tone = "ink" }) {
     bad: "text-danger",
   };
   return (
-    <div className="rounded-xl border border-line bg-white p-4">
+    <div className="hover-lift rounded-xl border border-line bg-white p-4">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
         <Icon size={14} aria-hidden="true" /> {label}
       </div>
@@ -60,7 +60,7 @@ export default function ScorecardView({ card, supplierView = false }) {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Tile
           icon={Star}
           label="Rating"

@@ -155,7 +155,7 @@ export default function Quotations() {
           — for example when no catalog supplier had the items in stock.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           {rfqs.map((rfq) => {
             const open = openId === rfq.id;
             return (
