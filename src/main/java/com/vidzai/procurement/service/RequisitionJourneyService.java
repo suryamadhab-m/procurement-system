@@ -41,6 +41,17 @@ public class RequisitionJourneyService {
 
     private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("dd MMM, HH:mm");
 
+    /** Labels for steps that are still ahead. */
+    private static final java.util.Map<String, String> PENDING_LABELS = java.util.Map.of(
+            "SUBMITTED", "Submit for approval",
+            "APPROVED", "Final approval",
+            "PO", "Purchase order",
+            "ACCEPTED", "Supplier acceptance",
+            "DISPATCHED", "Dispatch",
+            "DELIVERED", "Delivery",
+            "CLOSED", "Closing the PO",
+            "PAID", "Payment to supplier");
+
     private final RequisitionService requisitionService;
     private final PurchaseRequisitionRepository requisitionRepository;
     private final ApprovalStepRepository stepRepository;
@@ -185,6 +196,15 @@ public class RequisitionJourneyService {
 
     /** Marks the first stage that is not finished as CURRENT and fills in the "now" label. */
     private JourneyResponse finish(PurchaseRequisition pr, PurchaseOrder po, List<Stage> stages) {
+        // Steps not done yet read as something to do ("Supplier acceptance"), not as done ("Supplier accepted")
+        for (int i = 0; i < stages.size(); i++) {
+            Stage stage = stages.get(i);
+            String pending = PENDING_LABELS.get(stage.key());
+            if (pending != null && (UPCOMING.equals(stage.state()) || CURRENT.equals(stage.state()))
+                    && !stage.label().startsWith("Partly")) {
+                stages.set(i, new Stage(stage.key(), pending, stage.state(), stage.at(), stage.by(), stage.note()));
+            }
+        }
         String currentLabel = null;
         for (int i = 0; i < stages.size(); i++) {
             Stage stage = stages.get(i);

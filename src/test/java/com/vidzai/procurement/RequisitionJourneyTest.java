@@ -57,7 +57,7 @@ class RequisitionJourneyTest {
         assertThat(journey.stages().get(0).state()).isEqualTo("DONE");                 // created
         assertThat(journey.stages().get(1).key()).isEqualTo("SUBMITTED");
         assertThat(journey.stages().get(1).state()).isEqualTo("CURRENT");
-        assertThat(journey.currentLabel()).isEqualTo("Submitted for approval");
+        assertThat(journey.currentLabel()).isEqualTo("Submit for approval");
         assertThat(journey.purchaseOrderId()).isNull();
     }
 
