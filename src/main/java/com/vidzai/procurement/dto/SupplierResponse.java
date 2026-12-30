@@ -34,6 +34,10 @@ public class SupplierResponse {
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
         private List<String> categoryNames;
+        /** True when the supplier has a supplier portal login. */
+        private boolean portalLogin;
+        /** Only in the answer to a status change: what happened to the portal login (shown to Admin). */
+        private String portalLoginMessage;
 
         public static SupplierResponse from(Supplier supplier) {
 
