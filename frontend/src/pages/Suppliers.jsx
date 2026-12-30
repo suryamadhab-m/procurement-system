@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Plus, Star, X, CheckCircle, Ban, Pause } from "lucide-react";
+import { Search, Plus, Star, X, CheckCircle, Ban, Pause, KeyRound } from "lucide-react";
 
 import api, { errorMessage, unwrap } from "../api/client";
 import PageHeader from "../components/ui/PageHeader";
@@ -258,12 +258,18 @@ export default function Suppliers() {
     setSaving(true);
 
     try {
-      await api.patch(`/suppliers/${selectedSupplier.id}/status`, {
+      const response = await api.patch(`/suppliers/${selectedSupplier.id}/status`, {
         status: actionStatus,
         remarks: remarks.trim(),
       });
+      const updated = unwrap(response);
 
-      toast(`Supplier status updated to ${actionStatus}.`);
+      // Approving also gives the supplier its portal login; the server says what happened to it.
+      toast(
+          updated?.portalLoginMessage
+              ? `Supplier is now ${actionStatus}. ${updated.portalLoginMessage}`
+              : `Supplier status updated to ${actionStatus}.`
+      );
       setSelectedSupplier(null);
       setActionStatus("");
       setRemarks("");
@@ -492,6 +498,16 @@ export default function Suppliers() {
                         <td className="px-3 py-4">
                           <p>{supplier.contactPerson || "—"}</p>
                           <p className="text-xs text-muted">{supplier.email}</p>
+                          {supplier.portalLogin ? (
+                              <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-green-700">
+                                <KeyRound size={12} aria-hidden="true" />
+                                Portal login ready
+                              </p>
+                          ) : supplier.status === "PENDING_VERIFICATION" ? (
+                              <p className="mt-1 text-xs text-muted">Portal login after approval</p>
+                          ) : (
+                              <p className="mt-1 text-xs text-muted">No portal login</p>
+                          )}
                         </td>
 
                         <td className="px-3 py-4">
@@ -885,6 +901,14 @@ export default function Suppliers() {
                     {selectedSupplier.legalName}
                   </strong>
                 </p>
+
+                {actionStatus === "ACTIVE" && !selectedSupplier.portalLogin && (
+                    <p className="mb-4 rounded-lg bg-sand p-3 text-sm text-ink">
+                      This also creates the supplier&apos;s portal login for{" "}
+                      <strong>{selectedSupplier.email}</strong> and emails them how to set a password
+                      (with Forgot password on the sign-in page).
+                    </p>
+                )}
 
                 <form onSubmit={updateSupplierStatus} className="space-y-4">
                   <label className="block space-y-1">

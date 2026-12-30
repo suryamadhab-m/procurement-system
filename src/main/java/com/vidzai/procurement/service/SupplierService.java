@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Supplier management (Module 1).
@@ -37,19 +38,22 @@ public class SupplierService {
     private final UserAccessService userAccessService;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
+    private final SupplierPortalAccountService portalAccountService;
 
     public SupplierService(
             SupplierRepository supplierRepository,
             CategoryRepository categoryRepository,
             UserAccessService userAccessService,
             AuditLogService auditLogService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            SupplierPortalAccountService portalAccountService) {
 
         this.supplierRepository = supplierRepository;
         this.categoryRepository = categoryRepository;
         this.userAccessService = userAccessService;
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
+        this.portalAccountService = portalAccountService;
     }
 
     @Transactional
@@ -116,10 +120,15 @@ public class SupplierService {
             }
         }
 
-        // Fetch suppliers using optional filters
+        // Fetch suppliers using optional filters, marking the ones with a portal login
+        Set<Long> withLogin = portalAccountService.supplierIdsWithLogin();
         return supplierRepository.findByFilters(status, categoryId)
                 .stream()
-                .map(SupplierResponse::from)
+                .map(supplier -> {
+                    SupplierResponse response = SupplierResponse.from(supplier);
+                    response.setPortalLogin(withLogin.contains(supplier.getId()));
+                    return response;
+                })
                 .toList();
     }
 
@@ -129,7 +138,9 @@ public class SupplierService {
         Supplier supplier = supplierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier with ID " + id + " does not exist"));
 
-        return SupplierResponse.from(supplier);
+        SupplierResponse response = SupplierResponse.from(supplier);
+        response.setPortalLogin(portalAccountService.hasLogin(supplier.getId()));
+        return response;
     }
 
     @Transactional
@@ -248,6 +259,17 @@ public class SupplierService {
                     updatedSupplier.getLegalName() + " was approved by Admin and can now receive orders.", null);
         }
 
-        return SupplierResponse.from(updatedSupplier);
+        // An ACTIVE supplier gets its supplier portal login (created once, then left as it is)
+        SupplierPortalAccountService.Result portal = null;
+        if (newStatus == SupplierStatus.ACTIVE) {
+            portal = portalAccountService.ensureLogin(updatedSupplier, userId);
+        }
+
+        SupplierResponse response = SupplierResponse.from(updatedSupplier);
+        response.setPortalLogin(portalAccountService.hasLogin(updatedSupplier.getId()));
+        if (portal != null && portal.outcome() != SupplierPortalAccountService.Outcome.ALREADY_EXISTS) {
+            response.setPortalLoginMessage(portal.message());
+        }
+        return response;
     }
 }
