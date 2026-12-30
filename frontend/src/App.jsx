@@ -20,6 +20,7 @@ import Complaints from "./pages/Complaints";
 import Payments from "./pages/Payments";
 import RolesAccess from "./pages/RolesAccess";
 import AdminSettings from "./pages/AdminSettings";
+import Users from "./pages/Users";
 import SupplierInvoices from "./pages/SupplierInvoices";
 import SupplierPartnership from "./pages/SupplierPartnership";
 import SupplierScorecard from "./pages/SupplierScorecard";
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/payments" element={<Payments />} />
         <Route path="/complaints" element={<Complaints />} />
         <Route path="/roles" element={<RolesAccess />} />
+        <Route path="/users" element={<Users />} />
         <Route path="/settings" element={<AdminSettings />} />
         <Route path="/supplier/orders" element={<SupplierOrders />} />
         <Route path="/supplier/orders/:id" element={<SupplierOrderDetail />} />

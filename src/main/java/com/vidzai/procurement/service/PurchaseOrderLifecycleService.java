@@ -261,10 +261,11 @@ public class PurchaseOrderLifecycleService {
 
         var requisition = po.getRequisition();
 
+        // Spent = the goods kept (returned goods on a credit note are not spent), with GST
         budgetService.consume(
                 requisition.getDepartment().getId(),
                 requisition.getTotalAmount(),
-                po.getGrandTotal());
+                goodsReturnService.keptValue(po));
 
         updateStatus(po, PoStatus.CLOSED, userId,
                 "Purchase order closed");

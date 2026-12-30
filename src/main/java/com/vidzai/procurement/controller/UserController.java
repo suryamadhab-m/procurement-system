@@ -5,6 +5,7 @@ import com.vidzai.procurement.security.CurrentUser;
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.CreateUserRequest;
 import com.vidzai.procurement.dto.UpdateRolesRequest;
+import com.vidzai.procurement.dto.UserActiveRequest;
 import com.vidzai.procurement.dto.UserResponse;
 import com.vidzai.procurement.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,7 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
-/** Users: anyone can list and view; only an ADMIN can create users or change roles. */
+/** Users: staff can list and view; only an ADMIN can create users, change roles or (de)activate them. */
 @RestController
 @RequestMapping("/api")
 @Tag(name = "Users", description = "List users, and (ADMIN only) create users and change roles")
@@ -29,6 +30,8 @@ public class UserController {
         this.userService = userService;
     }
 
+    // Staff only: a supplier portal login must not see the company's staff list
+    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @GetMapping("/users")
     @Operation(summary = "List all users (no passwords are ever returned)")
     public ResponseEntity<ApiResponse<List<UserResponse>>> getAll() {
@@ -36,6 +39,7 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(users.size() + " user(s) found", users));
     }
 
+    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER','PROCUREMENT_OFFICER','FINANCE','ADMIN')")
     @GetMapping("/users/{id}")
     @Operation(summary = "Get one user by ID")
     public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable("id") Long id) {
@@ -60,5 +64,16 @@ public class UserController {
                                                                  @Valid @RequestBody UpdateRolesRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Roles updated successfully",
                 userService.updateRoles(id, request.getRoles(), userId)));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/admin/users/{id}/active")
+    @Operation(summary = "Activate or deactivate a user (ADMIN only); a deactivated user cannot sign in")
+    public ResponseEntity<ApiResponse<UserResponse>> setActive(@CurrentUser Long userId,
+                                                               @PathVariable("id") Long id,
+                                                               @Valid @RequestBody UserActiveRequest request) {
+        UserResponse updated = userService.setActive(id, request.active(), userId);
+        return ResponseEntity.ok(ApiResponse.success(
+                updated.isActive() ? "User activated" : "User deactivated", updated));
     }
 }
