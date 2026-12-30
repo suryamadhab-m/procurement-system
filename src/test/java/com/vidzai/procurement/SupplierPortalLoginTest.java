@@ -7,6 +7,7 @@ import com.vidzai.procurement.entity.Supplier;
 import com.vidzai.procurement.entity.SupplierStatus;
 import com.vidzai.procurement.entity.SupplierUser;
 import com.vidzai.procurement.entity.User;
+import com.vidzai.procurement.exception.DuplicateResourceException;
 import com.vidzai.procurement.repository.CategoryRepository;
 import com.vidzai.procurement.repository.SupplierRepository;
 import com.vidzai.procurement.repository.SupplierUserRepository;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Admin approval gives a new supplier its supplier portal login, once. */
 @SpringBootTest
@@ -103,6 +105,38 @@ class SupplierPortalLoginTest {
 
         assertThat(byCode(all, "SUP-0001").isPortalLogin()).isTrue();   // Apex: demo login
         assertThat(byCode(all, "SUP-0004").isPortalLogin()).isFalse();  // NovaTech: still pending, no login yet
+    }
+
+    @Test
+    void changingASuppliersEmailMovesItsPortalLogin() {
+        Supplier apex = supplier("SUP-0001");
+        Long apexLogin = userRepository.findByEmail("sales@apexit.demo.local").orElseThrow().getId();
+
+        supplierService.update(apex.getId(), edit(apex, "orders@apexit.demo.local"), id("PRO-001"));
+
+        assertThat(userRepository.findById(apexLogin).orElseThrow().getEmail()).isEqualTo("orders@apexit.demo.local");
+        assertThat(userRepository.findByEmail("sales@apexit.demo.local")).isEmpty();
+    }
+
+    @Test
+    void anEmailUsedByAnotherAccountIsRefused() {
+        Supplier apex = supplier("SUP-0001");
+
+        assertThatThrownBy(() -> supplierService.update(apex.getId(), edit(apex, "rahul.sharma@demo.local"), id("PRO-001")))
+                .isInstanceOf(DuplicateResourceException.class)
+                .hasMessageContaining("Another account already uses rahul.sharma@demo.local");
+    }
+
+    private SupplierRequest edit(Supplier supplier, String newEmail) {
+        SupplierRequest request = new SupplierRequest();
+        request.setLegalName(supplier.getLegalName());
+        request.setContactPerson(supplier.getContactPerson());
+        request.setEmail(newEmail);
+        request.setPhone(supplier.getPhone());
+        request.setGstNumber(supplier.getGstNumber());
+        request.setPanNumber(supplier.getPanNumber());
+        request.setCategoryIds(supplier.getCategories().stream().map(category -> category.getId()).toList());
+        return request;
     }
 
     private SupplierResponse register(String name, String email) {

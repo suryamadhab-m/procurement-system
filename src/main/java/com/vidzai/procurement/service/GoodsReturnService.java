@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -187,6 +188,23 @@ public class GoodsReturnService {
                 .filter(GoodsReturn::holdsValue)
                 .map(GoodsReturn::getQuantity)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Value of the goods kept on a PO, with GST: Σ (received − held by returns) × unit price × (1 + tax %).
+     * Used for the invoice limit and for the budget spent when the PO is closed.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal keptValue(PurchaseOrder po) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (PoItem item : po.getItems()) {
+            BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+            received = received.subtract(heldQuantity(item)).max(BigDecimal.ZERO);
+            BigDecimal tax = item.getTaxPercent() == null ? BigDecimal.ZERO : item.getTaxPercent();
+            BigDecimal net = received.multiply(item.getUnitPrice());
+            total = total.add(net.add(net.multiply(tax).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP)));
+        }
+        return total.setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Throws if the PO still has an open return. */

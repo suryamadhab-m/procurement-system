@@ -1,6 +1,6 @@
 import {
   ChartColumn, ClipboardCheck, Factory, FileText, IndianRupee, LayoutDashboard, MessageSquareText, ScrollText,
-  Scale, Settings, ShieldCheck, ShoppingCart,
+  Scale, Settings, ShieldCheck, ShoppingCart, Users,
 } from "lucide-react";
 
 const APPROVERS = ["MANAGER", "PROCUREMENT_OFFICER", "FINANCE", "ADMIN"];
@@ -19,6 +19,7 @@ export const NAV_ITEMS = [
   { path: "/complaints", label: "Complaints", icon: MessageSquareText },
   { path: "/audit-log", label: "Audit Log", icon: ScrollText, roles: ["FINANCE", "ADMIN"] },
   { path: "/roles", label: "Roles & access", icon: ShieldCheck },
+  { path: "/users", label: "Users", icon: Users, roles: ["ADMIN"] },
   { path: "/settings", label: "Settings", icon: Settings, roles: ["ADMIN"] },
 ];
 

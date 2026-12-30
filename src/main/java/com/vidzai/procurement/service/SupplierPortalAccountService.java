@@ -4,6 +4,7 @@ import com.vidzai.procurement.entity.Role;
 import com.vidzai.procurement.entity.Supplier;
 import com.vidzai.procurement.entity.SupplierUser;
 import com.vidzai.procurement.entity.User;
+import com.vidzai.procurement.exception.DuplicateResourceException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
 import com.vidzai.procurement.repository.RoleRepository;
 import com.vidzai.procurement.repository.SupplierUserRepository;
@@ -85,7 +86,7 @@ public class SupplierPortalAccountService {
     /** Creates the supplier's portal login if it has none. Safe to call more than once. */
     @Transactional
     public Result ensureLogin(Supplier supplier, Long adminId) {
-        String email = supplier.getEmail().trim().toLowerCase(Locale.ROOT);
+        String email = normalise(supplier.getEmail());
 
         if (hasLogin(supplier.getId())) {
             return new Result(Outcome.ALREADY_EXISTS, email,
@@ -133,6 +134,37 @@ public class SupplierPortalAccountService {
 
         return new Result(Outcome.CREATED, email,
                 "Portal login created for " + email + ". The supplier sets its password with Forgot password.");
+    }
+
+    /**
+     * Keeps the portal login in step when the supplier's email is edited: the login that used the old email
+     * moves to the new one. Refused (409) when another account already uses the new email.
+     */
+    @Transactional
+    public void syncLoginEmail(Supplier supplier, String oldEmail, Long userId) {
+        String before = normalise(oldEmail);
+        String after = normalise(supplier.getEmail());
+        if (before == null || after == null || before.equals(after)) {
+            return;
+        }
+        for (SupplierUser link : supplierUserRepository.findBySupplier_Id(supplier.getId())) {
+            userRepository.findById(link.getUserId())
+                    .filter(user -> before.equals(normalise(user.getEmail())))
+                    .ifPresent(user -> {
+                        if (userRepository.existsByEmail(after)) {
+                            throw new DuplicateResourceException("Another account already uses " + after
+                                    + ". The supplier's portal login would clash with it, so the email was not changed.");
+                        }
+                        user.setEmail(after);
+                        userRepository.save(user);
+                        auditLogService.log("SUPPLIER", supplier.getId(), "PORTAL_LOGIN_EMAIL_CHANGED", userId,
+                                "Portal login email changed from " + before + " to " + after);
+                    });
+        }
+    }
+
+    private static String normalise(String email) {
+        return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     private void link(User user, Supplier supplier) {

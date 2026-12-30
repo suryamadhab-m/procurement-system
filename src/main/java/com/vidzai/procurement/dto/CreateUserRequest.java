@@ -16,13 +16,19 @@ import lombok.Setter;
 @Setter 
 @NoArgsConstructor 
 public class CreateUserRequest {
+
+    /** Blank text from the form means "no password given". */
+    public void setPassword(String password) {
+        this.password = password == null || password.isBlank() ? null : password;
+    }
+
     
     @NotBlank (message = "Employee code can't be empty!")
     @Size (max = 30, message = "Employee code must be at most 30 characters")
     private  String employeeCode;
 
     @NotBlank (message = "Full Name can't be empty!")
-    @Size (max = 120, message = "Employee code must be at most 120 characters")
+    @Size (max = 120, message = "Full name must be at most 120 characters")
     private String fullName;
 
     @NotBlank (message = "Email can't be empty!")
@@ -30,7 +36,7 @@ public class CreateUserRequest {
     @Size (max = 150, message = "Email must be at most 150 characters!")
     private String email;
 
-    @NotBlank (message = "Password can't be empty!")
+    // Optional: left empty, the user sets their own password with "Forgot password" (a welcome email says how)
     @Size (min = 8, max = 72, message = "Password must be 8 to 72 characters")
     private String password;
 

@@ -265,13 +265,23 @@ public class ApprovalEngineService {
         if (step.getAssignedTo() != null && !step.getAssignedTo().getId().equals(userId)) {
             throw new ForbiddenActionException("This step is assigned to " + step.getAssignedTo().getFullName() + ".");
         }
-        return user;
+        throw new ForbiddenActionException("Level 1 is approved by a Manager of the requester's own department.");
     }
 
     /** Has the step's role and, if the step is assigned, is that person. */
     public boolean canActDirectly(ApprovalStep step, User user) {
-        return user.hasRole(step.getApproverRole().getName())
-                && (step.getAssignedTo() == null || step.getAssignedTo().getId().equals(user.getId()));
+        if (!user.hasRole(step.getApproverRole().getName())) {
+            return false;
+        }
+        if (step.getAssignedTo() != null) {
+            return step.getAssignedTo().getId().equals(user.getId());
+        }
+        // Level 1 with no reporting manager set: only a Manager of the requester's own department may act
+        if (step.getApprovalLevel() == 1) {
+            return user.getDepartment() != null && step.getRequisition().getDepartment() != null
+                    && user.getDepartment().getId().equals(step.getRequisition().getDepartment().getId());
+        }
+        return true;
     }
 
     public boolean isEscalatedTo(ApprovalStep step, User user) {

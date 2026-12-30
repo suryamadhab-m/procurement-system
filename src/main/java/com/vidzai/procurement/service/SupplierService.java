@@ -172,6 +172,7 @@ public class SupplierService {
         }
 
         // Update supplier details
+        String oldEmail = supplier.getEmail();
         supplier.setLegalName(request.getLegalName().trim());
         supplier.setContactPerson(request.getContactPerson());
         supplier.setEmail(request.getEmail().trim());
@@ -184,12 +185,17 @@ public class SupplierService {
         supplier.setPaymentTerms(request.getPaymentTerms());
         supplier.setCategories(new HashSet<>(categories));
 
+        // The portal login follows the supplier's email (refused if the new email is another account's)
+        portalAccountService.syncLoginEmail(supplier, oldEmail, userId);
+
         Supplier updatedSupplier = supplierRepository.saveAndFlush(supplier);
 
         // Record audit log
         auditLogService.log("SUPPLIER", updatedSupplier.getId(), "UPDATE", userId, "Supplier details updated");
 
-        return SupplierResponse.from(updatedSupplier);
+        SupplierResponse response = SupplierResponse.from(updatedSupplier);
+        response.setPortalLogin(portalAccountService.hasLogin(updatedSupplier.getId()));
+        return response;
     }
 
     @Transactional

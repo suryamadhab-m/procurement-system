@@ -234,15 +234,7 @@ public class InvoiceService {
      * Returned goods stay out until the return is settled with a replacement; a credit note keeps them out.
      */
     BigDecimal receivedValue(PurchaseOrder po) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (PoItem item : po.getItems()) {
-            BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
-            received = received.subtract(goodsReturnService.heldQuantity(item)).max(BigDecimal.ZERO);
-            BigDecimal tax = item.getTaxPercent() == null ? BigDecimal.ZERO : item.getTaxPercent();
-            BigDecimal net = received.multiply(item.getUnitPrice());
-            total = total.add(net.add(net.multiply(tax).divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP)));
-        }
-        return total.setScale(2, RoundingMode.HALF_UP);
+        return goodsReturnService.keptValue(po);
     }
 
     /** Invoiced so far for a PO (rejected invoices don't count). */
