@@ -52,6 +52,7 @@ export default function SupplierOrderDetail() {
   const [dialog, setDialog] = useState("");
   const [trackingReference, setTrackingReference] = useState("");
   const [deliveryQuantities, setDeliveryQuantities] = useState({});
+  const [rejectReason, setRejectReason] = useState("");
   const [actionError, setActionError] = useState("");
 
   useEffect(() => {
@@ -79,6 +80,15 @@ export default function SupplierOrderDetail() {
     if (order.status === "CLOSED") return 4;
     return STEPS.findIndex((step) => step.status === order.status);
   }, [order]);
+
+  // Reload after a return is answered: an accepted replacement changes what is still to deliver
+  const reloadOrder = async () => {
+    try {
+      setOrder(unwrap(await api.get(`/supplier/orders/${id}`)));
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  };
 
   const runAction = async (path, body, successMessage) => {
     setBusy(true);
@@ -111,6 +121,18 @@ export default function SupplierOrderDetail() {
       setActionError("");
       setDialog("delivery");
     }
+  };
+
+  const openReject = () => {
+    setRejectReason("");
+    setActionError("");
+    setDialog("reject");
+  };
+
+  const submitReject = (event) => {
+    event.preventDefault();
+    runAction("reject", { reason: rejectReason.trim() },
+      "Order rejected. The procurement team has been told and another supplier will be chosen.");
   };
 
   const submitDispatch = (event) => {
@@ -158,14 +180,26 @@ export default function SupplierOrderDetail() {
         title={order.poNumber}
         subtitle="Purchase order details and fulfillment status"
         actions={actionLabel && (
-          <button
-            type="button"
-            onClick={handleNextStep}
-            disabled={busy}
-            className="cursor-pointer rounded-[10px] bg-ink px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
-          >
-            {actionLabel}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {order.status === "SENT" && (
+              <button
+                type="button"
+                onClick={openReject}
+                disabled={busy}
+                className="cursor-pointer rounded-[10px] border border-red-300 bg-white px-5 py-3 text-sm font-semibold text-red-700 disabled:opacity-60"
+              >
+                Reject order
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleNextStep}
+              disabled={busy}
+              className="cursor-pointer rounded-[10px] bg-ink px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {actionLabel}
+            </button>
+          </div>
         )}
       />
 
@@ -254,7 +288,7 @@ export default function SupplierOrderDetail() {
             className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
             <h2 id="supplier-action-title" className="m-0 font-display text-xl font-bold text-ink">
-              {dialog === "dispatch" ? "Dispatch order" : "Record delivery"}
+              {dialog === "dispatch" ? "Dispatch order" : dialog === "reject" ? "Reject order" : "Record delivery"}
             </h2>
             {actionError && (
               <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -262,7 +296,32 @@ export default function SupplierOrderDetail() {
               </div>
             )}
 
-            {dialog === "dispatch" ? (
+            {dialog === "reject" ? (
+              <form className="mt-5 space-y-4" onSubmit={submitReject}>
+                <p className="m-0 text-sm text-muted">
+                  Reject {order.poNumber} if you cannot supply it. The order is cancelled, the reserved stock goes
+                  back to your catalog, and the company chooses another supplier.
+                </p>
+                <label className="block text-sm font-medium text-text" htmlFor="reject-reason">
+                  Reason
+                  <textarea
+                    id="reject-reason"
+                    name="reason"
+                    rows={3}
+                    maxLength={450}
+                    required
+                    value={rejectReason}
+                    onChange={(event) => setRejectReason(event.target.value)}
+                    placeholder="e.g. Not enough stock to deliver by the expected date"
+                    className="mt-2 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-amber"
+                  />
+                </label>
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setDialog("")} disabled={busy} className="cursor-pointer rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink">Cancel</button>
+                  <button type="submit" disabled={busy || !rejectReason.trim()} className="cursor-pointer rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Rejecting…" : "Reject order"}</button>
+                </div>
+              </form>
+            ) : dialog === "dispatch" ? (
               <form className="mt-5 space-y-4" onSubmit={submitDispatch}>
                 <label className="block text-sm font-medium text-text" htmlFor="tracking-reference">
                   Tracking number
@@ -320,7 +379,7 @@ export default function SupplierOrderDetail() {
       )}
 
       {["PARTIALLY_DELIVERED", "DELIVERED", "CLOSED"].includes(order.status) && (
-        <ReturnsPanel poId={id} mode="supplier" />
+        <ReturnsPanel poId={id} mode="supplier" onChange={reloadOrder} />
       )}
 
       <PoChat poId={id} otherSide="the procurement team" />

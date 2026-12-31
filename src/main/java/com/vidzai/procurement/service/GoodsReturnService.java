@@ -32,7 +32,10 @@ import java.util.Set;
  * Inspection and returns. After delivery, Procurement inspects the goods and rejects any that are damaged,
  * wrong, poor quality or expired. The supplier accepts the return (replacement or credit note) or disputes it,
  * and Procurement closes it when settled.
- * - Until a return is settled its value is held back from invoicing; a credit note removes it for good.
+ * - Until the supplier answers, the return's value is held back from invoicing; a credit note removes it for good.
+ * - Replacement: the returned quantity is taken off the received quantity, so it is "still to deliver" again
+ *   (10 ordered, 5 received, 1 returned for replacement: 6 still to deliver). The replacement is recorded with
+ *   Receive goods like any delivery, and the return closes itself when that item is complete.
  * - A PO cannot be closed while it has an open return.
  */
 @Service
@@ -46,13 +49,16 @@ public class GoodsReturnService {
     private final UserAccessService userAccessService;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
+    private final PoHistoryService poHistoryService;
 
     public GoodsReturnService(GoodsReturnRepository returnRepository,
                               PurchaseOrderRepository purchaseOrderRepository,
                               SupplierUserRepository supplierUserRepository,
                               UserAccessService userAccessService,
                               NotificationService notificationService,
-                              AuditLogService auditLogService) {
+                              AuditLogService auditLogService,
+                              PoHistoryService poHistoryService) {
+        this.poHistoryService = poHistoryService;
         this.returnRepository = returnRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierUserRepository = supplierUserRepository;
@@ -104,7 +110,10 @@ public class GoodsReturnService {
         return GoodsReturnResponse.from(saved);
     }
 
-    /** Procurement settles an accepted or disputed return (replacement received / credit note noted / dispute decided). */
+    /**
+     * Procurement settles an accepted or disputed return (credit note noted / dispute decided).
+     * A replacement normally closes itself when it is delivered; closing it here does not change any quantity.
+     */
     @Transactional
     public GoodsReturnResponse close(Long userId, Long returnId, String note) {
         User user = userAccessService.requireAnyRole(userId, "PROCUREMENT_OFFICER", "ADMIN");
@@ -155,6 +164,9 @@ public class GoodsReturnService {
             }
             goodsReturn.setResolution(parse(ReturnResolution.class, decision.resolution(), "resolution"));
             goodsReturn.setStatus(ReturnStatus.ACCEPTED);
+            if (goodsReturn.getResolution() == ReturnResolution.REPLACEMENT) {
+                addBackForReplacement(goodsReturn, userId);
+            }
         } else if ("DISPUTE".equals(choice)) {
             if (note == null) {
                 throw new BadRequestException("Explain why you dispute the return");
@@ -171,12 +183,75 @@ public class GoodsReturnService {
                         + (note != null ? " · " + note : ""));
         String what = goodsReturn.getStatus() == ReturnStatus.ACCEPTED
                 ? "accepted return " + goodsReturn.getReturnNumber() + " with a "
-                        + (goodsReturn.getResolution() == ReturnResolution.REPLACEMENT ? "replacement" : "credit note")
+                        + (goodsReturn.getResolution() == ReturnResolution.REPLACEMENT
+                                ? "replacement. " + qty(goodsReturn) + " " + goodsReturn.getItem().getUnit() + " of "
+                                        + goodsReturn.getItem().getItemName() + " is added back to the quantity still to deliver"
+                                : "credit note")
                 : "disputed return " + goodsReturn.getReturnNumber() + ": " + note;
         notificationService.notifyRoleAboutPo("PROCUREMENT_OFFICER", "RETURN_" + goodsReturn.getStatus(),
                 po.getSupplier().getLegalName() + " answered " + goodsReturn.getReturnNumber(),
                 po.getSupplier().getLegalName() + " " + what + ".", po.getId());
         return GoodsReturnResponse.from(goodsReturn);
+    }
+
+    // ---------- replacements ----------
+
+    /**
+     * The supplier accepted a replacement: the returned goods no longer count as received, so the
+     * quantity is due again. A fully delivered PO goes back to PARTIALLY_DELIVERED.
+     */
+    private void addBackForReplacement(GoodsReturn goodsReturn, Long userId) {
+        PoItem item = goodsReturn.getItem();
+        PurchaseOrder po = goodsReturn.getPurchaseOrder();
+        BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+        item.setReceivedQuantity(received.subtract(goodsReturn.getQuantity()).max(BigDecimal.ZERO));
+
+        String remark = goodsReturn.getReturnNumber() + ": " + qty(goodsReturn) + " " + item.getUnit() + " of "
+                + item.getItemName() + " to be replaced; " + stillToDeliver(item) + " " + item.getUnit() + " still to deliver";
+        if (po.getStatus() == PoStatus.DELIVERED) {
+            po.setStatus(PoStatus.PARTIALLY_DELIVERED);
+            poHistoryService.record(po, PoStatus.DELIVERED, PoStatus.PARTIALLY_DELIVERED, userId, remark);
+        }
+        purchaseOrderRepository.save(po);
+        auditLogService.log("PURCHASE_ORDER", po.getId(), "RETURN_REPLACEMENT_DUE", userId, remark);
+    }
+
+    /**
+     * Called after every delivery: an accepted replacement closes itself once its item is fully received.
+     * Returns how many returns were closed.
+     */
+    @Transactional
+    public int closeDeliveredReplacements(PurchaseOrder po, Long actorId) {
+        User actor = userAccessService.requireUser(actorId);
+        int closed = 0;
+        for (PoItem item : po.getItems()) {
+            BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+            if (received.compareTo(item.getQuantity()) < 0) {
+                continue;
+            }
+            for (GoodsReturn goodsReturn : returnRepository.findByItem_Id(item.getId())) {
+                if (!goodsReturn.isReplacementDue()) {
+                    continue;
+                }
+                goodsReturn.setStatus(ReturnStatus.CLOSED);
+                goodsReturn.setClosingNote("Replacement delivered");
+                goodsReturn.setClosedBy(actor);
+                goodsReturn.setClosedAt(LocalDateTime.now());
+                closed++;
+                auditLogService.log("PURCHASE_ORDER", po.getId(), "RETURN_CLOSED", actorId,
+                        goodsReturn.getReturnNumber() + " (replacement delivered)");
+                notificationService.notifyRoleAboutPo("PROCUREMENT_OFFICER", "RETURN_CLOSED",
+                        "Replacement delivered: " + goodsReturn.getReturnNumber(),
+                        "The replacement for " + goodsReturn.getReturnNumber() + " on " + po.getPoNumber()
+                                + " was delivered, so the return was closed.", po.getId());
+            }
+        }
+        return closed;
+    }
+
+    private String stillToDeliver(PoItem item) {
+        BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+        return item.getQuantity().subtract(received).max(BigDecimal.ZERO).stripTrailingZeros().toPlainString();
     }
 
     // ---------- used by invoices and PO closing ----------
