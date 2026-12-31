@@ -20,7 +20,7 @@ export default function Sidebar({ user, counts, poOnRequisitions }) {
       aria-label="Main menu"
       className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-6 bg-ink px-4 py-6 text-[#C9D2E0]"
     >
-      <div className="flex items-center gap-2.5 px-2">
+      <div className="flex shrink-0 items-center gap-2.5 px-2">
         <Logo size={36} />
         <div>
           <div className="font-display text-base font-semibold text-white">Enterprise</div>
@@ -28,7 +28,8 @@ export default function Sidebar({ user, counts, poOnRequisitions }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
+      {/* The menu scrolls inside the dark sidebar when it is taller than the screen (Admin has many items) */}
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 [scrollbar-width:thin] [scrollbar-color:#2A3A55_transparent]">
         {items.map(({ path, label, icon: Icon }) => {
           const badge = counts ? badgeFor(path, counts, poOnRequisitions) : { count: 0 };
           return (
@@ -49,7 +50,7 @@ export default function Sidebar({ user, counts, poOnRequisitions }) {
         })}
       </div>
 
-      <div className="mt-auto rounded-xl bg-[#16233A] p-3.5 text-xs leading-relaxed text-[#9AA6B8]">
+      <div className="shrink-0 rounded-xl bg-[#16233A] p-3.5 text-xs leading-relaxed text-[#9AA6B8]">
         Fiscal year <b className="text-white">{fiscalYear()}</b>
         <br />
         Demo data only
