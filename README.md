@@ -141,8 +141,8 @@ The existing Milestone 2 test suite contains **35 JUnit tests** (H2 in-memory, M
 
 ## 5. 🐙 Push to GitHub
 
-> [!WARNING]
-> The project brief is marked confidential, so make the repository **private**.
+> [!NOTE]
+> The project brief is not included in this repository. Never commit `.env`, passwords or the JWT secret.
 
 ```bash
 git init
