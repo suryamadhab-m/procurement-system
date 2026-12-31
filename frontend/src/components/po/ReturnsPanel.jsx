@@ -95,7 +95,7 @@ export default function ReturnsPanel({ poId, mode = "staff", canRaise = false, c
           <p className="mt-1 text-sm text-muted">
             {supplier
               ? "Goods the company rejected at inspection. Accept with a replacement or credit note, or dispute."
-              : "Reject damaged, wrong or poor-quality goods after delivery. Their value is held back from the invoice until settled."}
+              : "Reject damaged, wrong or poor-quality goods after delivery. Their value is held back from the invoice until the supplier answers. A replacement goes back into “still to deliver”."}
           </p>
         </div>
         {!supplier && canRaise && !form && (
@@ -190,6 +190,12 @@ export default function ReturnsPanel({ poId, mode = "staff", canRaise = false, c
                 {r.holdsValue && r.status !== "CLOSED" && (
                   <p className="m-0 mt-2 text-xs font-semibold text-amber-dark">Value held back from invoicing until settled.</p>
                 )}
+                {r.status === "ACCEPTED" && r.resolution === "REPLACEMENT" && (
+                  <p className="m-0 mt-2 text-xs font-semibold text-amber-dark">
+                    Replacement due: {Number(r.quantity)} {r.unit} added back to “still to deliver”. Record it with{" "}
+                    {supplier ? "Record delivery" : "Receive goods"}; this return closes itself when {r.itemName} is complete.
+                  </p>
+                )}
                 {r.status === "CLOSED" && r.resolution === "CREDIT_NOTE" && (
                   <p className="m-0 mt-2 text-xs font-semibold text-muted">Credit note: not billable.</p>
                 )}
@@ -235,7 +241,7 @@ export default function ReturnsPanel({ poId, mode = "staff", canRaise = false, c
                   closing?.id === r.id ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <input maxLength={500} className={`${INPUT} flex-1`} value={closing.note}
-                        placeholder={r.resolution === "REPLACEMENT" ? "e.g. replacement received in good condition"
+                        placeholder={r.resolution === "REPLACEMENT" ? "e.g. supplier will not send it; settled another way"
                           : r.resolution === "CREDIT_NOTE" ? "e.g. credit note CN-104 received" : "Decision on the dispute"}
                         onChange={(e) => setClosing({ ...closing, note: e.target.value })} />
                       <button type="button" disabled={busy} className={`${BTN} bg-ink text-white`}
@@ -247,7 +253,7 @@ export default function ReturnsPanel({ poId, mode = "staff", canRaise = false, c
                   ) : (
                     <button type="button" className={`${BTN} mt-3 border border-line text-ink`}
                       onClick={() => setClosing({ id: r.id, note: "" })}>
-                      {r.resolution === "REPLACEMENT" ? "Replacement received — close" : r.resolution === "CREDIT_NOTE" ? "Credit note received — close" : "Settle dispute — close"}
+                      {r.resolution === "REPLACEMENT" ? "Close return" : r.resolution === "CREDIT_NOTE" ? "Credit note received — close" : "Settle dispute — close"}
                     </button>
                   )
                 )}

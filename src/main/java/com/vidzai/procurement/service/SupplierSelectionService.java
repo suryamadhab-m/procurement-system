@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -86,6 +87,12 @@ public class SupplierSelectionService {
 
     @Transactional(readOnly = true)
     public Optional<SelectionResult> select(PurchaseRequisition requisition) {
+        return select(requisition, List.of());
+    }
+
+    /** Same as select(requisition), but never picks the suppliers in excludedSupplierIds. */
+    @Transactional(readOnly = true)
+    public Optional<SelectionResult> select(PurchaseRequisition requisition, Collection<Long> excludedSupplierIds) {
 
         List<Supplier> candidates = supplierRepository.findByFilters(
                 SupplierStatus.ACTIVE,
@@ -93,6 +100,7 @@ public class SupplierSelectionService {
         );
 
         List<CandidateData> eligible = candidates.stream()
+                .filter(supplier -> !excludedSupplierIds.contains(supplier.getId()))
                 .filter(supplier -> hasAllItems(supplier, requisition))
                 .map(supplier -> buildCandidateData(supplier, requisition))
                 .toList();

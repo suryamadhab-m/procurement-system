@@ -57,6 +57,13 @@ public class SupplierOrdersService {
     }
 
     @Transactional
+    public SupplierOrderResponse reject(Long userId, Long orderId, String reason) {
+        ownOrder(userId, orderId);
+        lifecycleService.rejectBySupplier(orderId, userId, reason);
+        return getOrder(userId, orderId);
+    }
+
+    @Transactional
     public SupplierOrderResponse startProcessing(Long userId, Long orderId) {
         ownOrder(userId, orderId);
         lifecycleService.startProcessing(orderId, userId);

@@ -3,6 +3,7 @@ package com.vidzai.procurement.controller;
 import com.vidzai.procurement.dto.ApiResponse;
 import com.vidzai.procurement.dto.SupplierDeliveryRequest;
 import com.vidzai.procurement.dto.SupplierDispatchRequest;
+import com.vidzai.procurement.dto.SupplierRejectRequest;
 import com.vidzai.procurement.dto.SupplierOrderResponse;
 import com.vidzai.procurement.security.CurrentUser;
 import com.vidzai.procurement.service.SupplierOrdersService;
@@ -55,6 +56,16 @@ public class SupplierOrdersController {
             @CurrentUser Long userId, @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Purchase order accepted", supplierOrdersService.accept(userId, id)));
+    }
+
+    @PostMapping("/{id}/reject")
+    @Operation(summary = "Reject a sent purchase order with a reason; another supplier is chosen automatically")
+    public ResponseEntity<ApiResponse<SupplierOrderResponse>> reject(
+            @CurrentUser Long userId, @PathVariable Long id,
+            @Valid @RequestBody SupplierRejectRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Purchase order rejected",
+                supplierOrdersService.reject(userId, id, request.reason())));
     }
 
     @PostMapping("/{id}/processing")

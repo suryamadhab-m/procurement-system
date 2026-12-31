@@ -8,6 +8,7 @@ import com.vidzai.procurement.entity.PoStatusHistory;
 import com.vidzai.procurement.entity.PurchaseOrder;
 import com.vidzai.procurement.entity.RequisitionStatus;
 import com.vidzai.procurement.event.PoSentEvent;
+import com.vidzai.procurement.event.RequisitionApprovedEvent;
 import com.vidzai.procurement.exception.BadRequestException;
 import com.vidzai.procurement.exception.InvalidRequestStateException;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
@@ -133,6 +134,45 @@ public class PurchaseOrderLifecycleService {
         notifyRole(po, "PROCUREMENT_OFFICER", "SUPPLIER_PO_ACCEPTED",
                 "Supplier accepted purchase order",
                 "Supplier accepted purchase order " + po.getPoNumber());
+        return PurchaseOrderResponse.from(po);
+    }
+
+    /**
+     * The supplier rejects a sent PO (for example it cannot supply it): SENT -> CANCELLED.
+     * The reserved stock goes back, the requisition returns to APPROVED, and after this commits the
+     * automatic selection runs again without this supplier. If no other supplier fits, Procurement is told
+     * to create the PO by hand.
+     */
+    @Transactional
+    public PurchaseOrderResponse rejectBySupplier(Long poId, Long userId, String reason) {
+        PurchaseOrder po = getSupplierOrder(poId, userId);
+        requireStatus(po, PoStatus.SENT);
+        String why = reason == null ? "" : reason.trim();
+        if (why.isEmpty()) {
+            throw new BadRequestException("Give a reason for rejecting the order");
+        }
+
+        updateStatus(po, PoStatus.CANCELLED, userId, "Rejected by supplier: " + why);
+        releaseReservedStock(po);
+        var requisition = po.getRequisition();
+        requisition.setStatus(RequisitionStatus.APPROVED);
+        requisitionRepository.save(requisition);
+
+        String supplierName = po.getSupplier().getLegalName();
+        auditLogService.log("PURCHASE_ORDER", poId, "SUPPLIER_PO_REJECTED", userId,
+                supplierName + " rejected PO " + po.getPoNumber() + ": " + why);
+        notifyRole(po, "PROCUREMENT_OFFICER", "SUPPLIER_PO_REJECTED",
+                "Supplier rejected " + po.getPoNumber(),
+                supplierName + " rejected purchase order " + po.getPoNumber() + ". Reason: " + why
+                        + ". The system is choosing another supplier for " + requisition.getPrNumber() + ".");
+        notifyRequester(po, "SUPPLIER_PO_REJECTED",
+                "Finding another supplier",
+                "The supplier could not take purchase order " + po.getPoNumber()
+                        + ". Another supplier is being chosen for " + requisition.getPrNumber() + ".");
+
+        // Same path as a final approval: the automatic PO runs after commit, skipping cancelled suppliers.
+        // The new PO is recorded as created by the same person as the rejected one.
+        eventPublisher.publishEvent(new RequisitionApprovedEvent(requisition.getId(), po.getCreatedBy().getId()));
         return PurchaseOrderResponse.from(po);
     }
 
@@ -418,10 +458,15 @@ public class PurchaseOrderLifecycleService {
 
         if (allReceived) {
             po.setStatus(PoStatus.DELIVERED);
-            po.setDeliveredAt(LocalDateTime.now());
+            if (po.getDeliveredAt() == null) {          // a later replacement keeps the first delivery date
+                po.setDeliveredAt(LocalDateTime.now());
+            }
         } else {
             po.setStatus(PoStatus.PARTIALLY_DELIVERED);
         }
+
+        // An accepted replacement closes itself once its item is fully received again
+        goodsReturnService.closeDeliveredReplacements(po, actorId);
 
         poHistoryService.record(
                 po, oldStatus, po.getStatus(), actorId,

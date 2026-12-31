@@ -103,11 +103,23 @@ class GoodsReturnTest {
         assertThatThrownBy(() -> returnService.close(id("PRO-001"), raised.id(), "too early"))
                 .isInstanceOf(InvalidRequestStateException.class);      // supplier has not answered yet
 
-        returnService.respond(id("SUPU-001"), raised.id(), new ReturnDecision("ACCEPT", "REPLACEMENT", null));
-        GoodsReturnResponse closed = returnService.close(id("PRO-001"), raised.id(), "Replacement received");
-        assertThat(closed.status()).isEqualTo("CLOSED");
-        assertThat(closed.holdsValue()).isFalse();                       // replacement: billable again
+        GoodsReturnResponse accepted = returnService.respond(id("SUPU-001"), raised.id(),
+                new ReturnDecision("ACCEPT", "REPLACEMENT", null));
+        assertThat(accepted.holdsValue()).isFalse();                     // the laptop is "still to deliver" instead
         entityManager.flush();
+        assertThatThrownBy(() -> lifecycleService.closePo(po.getId(), id("PRO-001")))
+                .isInstanceOf(InvalidRequestStateException.class);      // replacement not delivered yet
+
+        // The replacement arrives like any delivery; the return closes itself
+        ReceiptLine line = new ReceiptLine();
+        line.setPoItemId(po.getItems().get(0).getId());
+        line.setQuantityReceived(BigDecimal.ONE);
+        assertThat(lifecycleService.receiveGoods(po.getId(), id("PRO-001"), List.of(line)).getStatus())
+                .isEqualTo("DELIVERED");
+        entityManager.flush();
+        GoodsReturnResponse closed = returnService.forPo(id("PRO-001"), po.getId()).get(0);
+        assertThat(closed.status()).isEqualTo("CLOSED");
+        assertThat(closed.holdsValue()).isFalse();
 
         assertThat(lifecycleService.closePo(po.getId(), id("PRO-001")).getStatus()).isEqualTo("CLOSED");
     }

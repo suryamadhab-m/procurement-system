@@ -2,9 +2,11 @@ package com.vidzai.procurement.service;
 
 import com.vidzai.procurement.dto.AutoPoPlan;
 import com.vidzai.procurement.dto.PurchaseOrderResponse;
+import com.vidzai.procurement.entity.PoStatus;
 import com.vidzai.procurement.entity.PurchaseRequisition;
 import com.vidzai.procurement.entity.RequisitionStatus;
 import com.vidzai.procurement.exception.ResourceNotFoundException;
+import com.vidzai.procurement.repository.PurchaseOrderRepository;
 import com.vidzai.procurement.repository.PurchaseRequisitionRepository;
 import com.vidzai.procurement.service.SupplierSelectionService.SelectionResult;
 import com.vidzai.procurement.service.SupplierSelectionService.SupplierScore;
@@ -13,12 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Milestone 4: turns a fully approved requisition into a purchase order with no clicks.
  * Asks SupplierSelectionService for the best supplier, then PurchaseOrderService.createAutomatic
  * builds, sends and emails the PO. If no supplier stocks every item, the procurement team is told
  * to create the PO by hand.
+ * Also runs again when a supplier rejects the PO: suppliers whose PO for this requisition was
+ * cancelled or rejected are skipped, so the next best supplier is chosen.
  */
 @Service
 public class AutoPurchaseOrderService {
@@ -28,12 +34,15 @@ public class AutoPurchaseOrderService {
     private final PurchaseOrderService purchaseOrderService;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
     public AutoPurchaseOrderService(PurchaseRequisitionRepository requisitionRepository,
                                     SupplierSelectionService selectionService,
                                     PurchaseOrderService purchaseOrderService,
                                     NotificationService notificationService,
-                                    AuditLogService auditLogService) {
+                                    AuditLogService auditLogService,
+                                    PurchaseOrderRepository purchaseOrderRepository) {
+        this.purchaseOrderRepository = purchaseOrderRepository;
         this.requisitionRepository = requisitionRepository;
         this.selectionService = selectionService;
         this.purchaseOrderService = purchaseOrderService;
@@ -55,13 +64,23 @@ public class AutoPurchaseOrderService {
             return Optional.empty();
         }
 
-        Optional<SelectionResult> selection = selectionService.select(requisition);
+        // Suppliers that already had a PO for this requisition cancelled or rejected are not chosen again
+        Set<Long> excluded = purchaseOrderRepository.findByRequisition_IdOrderByCreatedAtDesc(requisition.getId())
+                .stream()
+                .filter(po -> po.getStatus() == PoStatus.CANCELLED)
+                .map(po -> po.getSupplier().getId())
+                .collect(Collectors.toSet());
+
+        Optional<SelectionResult> selection = selectionService.select(requisition, excluded);
         if (selection.isEmpty()) {
             auditLogService.log("REQUISITION", requisition.getId(), "AUTO_PO_SKIPPED", approverId,
-                    "No active supplier in the category has every item in stock");
+                    excluded.isEmpty()
+                            ? "No active supplier in the category has every item in stock"
+                            : "No other active supplier in the category has every item in stock");
             notificationService.notifyRole("PROCUREMENT_OFFICER", "AUTO_PO_FAILED",
                     "Choose a supplier: " + requisition.getPrNumber(),
-                    "No supplier in the catalog has every item of " + requisition.getPrNumber()
+                    (excluded.isEmpty() ? "No supplier" : "No other supplier")
+                            + " in the catalog has every item of " + requisition.getPrNumber()
                             + " in stock. Please create the purchase order by hand.",
                     requisition.getId());
             return Optional.empty();

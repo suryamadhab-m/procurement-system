@@ -78,12 +78,23 @@ public class GoodsReturn {
     }
 
     /**
-     * True while this return holds back the item's value from invoicing: until it is settled, and for good
-     * when it was settled with a credit note. A replacement (received) or a dispute decided for the supplier
-     * releases it.
+     * True while this return holds back the item's value from invoicing:
+     * - while the supplier has not answered, or the return is disputed and not settled yet;
+     * - for good when the supplier issues a credit note.
+     * A replacement does not hold value: when the supplier accepts it, the returned quantity is taken
+     * off the received quantity instead, so the item counts as "still to deliver" again.
+     * A closed dispute (decided for the supplier) releases it.
      */
     public boolean holdsValue() {
-        return status != ReturnStatus.CLOSED || resolution == ReturnResolution.CREDIT_NOTE;
+        if (resolution == ReturnResolution.CREDIT_NOTE) {
+            return true;
+        }
+        return status == ReturnStatus.REQUESTED || status == ReturnStatus.DISPUTED;
+    }
+
+    /** An accepted replacement whose goods have not all arrived yet. */
+    public boolean isReplacementDue() {
+        return status == ReturnStatus.ACCEPTED && resolution == ReturnResolution.REPLACEMENT;
     }
 
     public boolean isOpen() {
