@@ -54,7 +54,7 @@ Additional objectives: JWT sign-in with email OTP and password reset, role-based
 |---|---|---|
 | **Surya** | JWT security core, email OTP and password-reset backend, automatic PO generation (approval event, listener, `createAutomatic`), Docker deployment | UI fixes (sign-in, approvals, dashboard fit), integration, reviews and merging, Postman M4 collection, live-orders tests, M4 documentation |
 | **Shahiti** | Supplier selection scoring, supplier catalog API, PO processing / dispatch / delivery lifecycle, role-based security on the controllers | "Automatic supplier selection" panel, Auto badge, supplier catalog tab, security and OTP integration tests |
-| **Tejas** | Supplier order actions API (view, accept, processing, dispatch, deliveries) with supplier ownership checks | JWT sign-in screen with OTP and resend, Forgot password page, supplier portal (orders, order detail, catalog, separate supplier menu), docs |
+| **Teja** | Supplier order actions API (view, accept, processing, dispatch, deliveries) with supplier ownership checks | JWT sign-in screen with OTP and resend, Forgot password page, supplier portal (orders, order detail, catalog, separate supplier menu), docs |
 | **Amar** | Mail routing (Mailpit / Gmail), OTP and supplier notification emails, live-orders API | Live dashboard panel, item suggestions on New requisition, first Postman draft |
 
 ---
@@ -128,10 +128,10 @@ Details: [security.md](security.md).
 | `LiveOrdersControllerTest`: 0% → 40% progress, delivered POs leave the list, late flag, manager sees own department only, 403 / 401 | 🟢 7/7 passed |
 | Automatic PO in the browser: final approval → PO Sent with Apex, supplier email in Mailpit, visible in Apex's portal | 🟢 Checked |
 | Unit and integration tests for supplier selection, automatic PO, mail routing, OTP mail, supplier orders, lifecycle, auth and role security | 🟢 In the JUnit suite |
-| OTP integration tests and the supplier-isolation test (PR #63) | ⏳ In review |
-| Full JUnit run on `main` after the final merge | ⏳ Pending |
-| Browser click-through of the supplier portal and live dashboard together | ⏳ Pending |
-| Fresh Docker run (`docker compose down -v` → `up --build`) with the full demo | ⏳ Pending |
+| OTP integration tests and the supplier-isolation test (PR #63) | 🟢 Merged, in the JUnit suite |
+| Full JUnit run on `main` after the final merge | 🟢 Done (31 Dec 2026) |
+| Browser click-through of the supplier portal and live dashboard together | 🟢 Done |
+| Fresh Docker run (`docker compose down -v` → `up --build`) with the full demo | 🟢 Done |
 
 > [!CAUTION]
 > Items marked pending have not yet been recorded as tested against the final merged application.

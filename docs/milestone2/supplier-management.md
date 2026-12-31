@@ -122,6 +122,6 @@ View it with `GET /api/audit-logs?entityType=SUPPLIER&entityId={id}` (ADMIN / FI
 
 ## 8. Used by other modules
 
-- **Requisition workflow (Tejas):** a preferred supplier on a requisition item must be ACTIVE at submission.
+- **Requisition workflow (Teja):** a preferred supplier on a requisition item must be ACTIVE at submission.
 - **Purchase orders (Milestone 3):** orders will be raised only to ACTIVE suppliers; delivery and quality
   scores will update `supplier_performance` and the supplier `rating`.

@@ -56,7 +56,7 @@ This report records the planned scope, team responsibilities, integration flow, 
 |---|---|---|
 | **Surya** | M3 foundation, purchase-order creation and reading, shared backend setup | React application skeleton, design kit, layout, user switcher, integration and merging |
 | **Shahiti** | Purchase-order lifecycle: send, confirm, receive goods, close, cancel; supplier evaluation | Purchase-order pages and supplier pages |
-| **Tejas** | Reports and dashboard APIs | Dashboard and reports pages, charts and Postman collection |
+| **Teja** | Reports and dashboard APIs | Dashboard and reports pages, charts and Postman collection |
 | **Amar** | Unread-notification count API and API documentation | Requisition pages, approvals queue, notification bell, audit log, summary report and README section |
 
 The work is divided into modules so that each member can implement their assigned backend and frontend responsibilities while integrating with the shared application.
@@ -167,7 +167,7 @@ The reporting module provides procurement and budget information for authorized 
 - Dashboard summary and charts
 - Spend, budget and supplier report views
 
-The dashboard and report pages are assigned to Tejas.
+The dashboard and report pages are assigned to Teja.
 
 > [!WARNING]
 > Final figures should be validated against the integrated database and backend report APIs.
@@ -290,10 +290,10 @@ These items are still to be verified or recorded against the latest merged backe
 - [x] Complete the browser click-through test
 - [ ] Verify requisition list filters and role-specific visibility
 - [ ] Verify requisition detail, approval history, edit and cancel permissions
-- [ ] Test Reject and Return, including mandatory comments
+- [x] Test Reject and Return, including mandatory comments (`ApprovalControllerTest`)
 - [ ] Verify notification list refresh and mark-as-read behaviour for multiple demo users
-- [ ] Verify audit-log access for `ADMIN` and `FINANCE` and rejection for unauthorized roles
-- [ ] Verify report export (PDF / XLSX) and the supplier-performance report
+- [x] Verify audit-log access for `ADMIN` and `FINANCE` and rejection for unauthorized roles (`SecurityIntegrationTest`)
+- [x] Verify report export (PDF / XLSX) and the supplier-performance report (`ReportControllerTest`)
 - [ ] Complete the UI checklist: browser console errors, 1366×768 layout and match with the mockup
 
 > [!CAUTION]

@@ -7,7 +7,7 @@
 This document lists the REST APIs the system exposes, the rules every API follows, and full request/response examples for four key endpoints.
 
 - 🔐 **Roles allowed** come from Amar's role–permission matrix → [`role-permission-matrix.md`](role-permission-matrix.md)
-- 🔄 **Status values** come from Tejas's workflow design → [`workflow-design.md`](workflow-design.md)
+- 🔄 **Status values** come from Teja's workflow design → [`workflow-design.md`](workflow-design.md)
 
 ---
 
@@ -361,7 +361,7 @@ Endpoints from [section 2](#2--endpoint-list) that are now built and running (Sw
 | Audit | `GET /api/audit-logs?entityType=&entityId=` | ✅ Implemented |
 | Notifications | `GET /api/notifications`, `PATCH /api/notifications/{id}/read` | ✅ Implemented |
 | Suppliers / categories | section 2.2 | 🔄 In review (Shahiti) |
-| Requisitions | section 2.3 | 🔄 In progress (Tejas) |
+| Requisitions | section 2.3 | 🔄 In progress (Teja) |
 | Authentication | section 2.1 (JWT login) | 🗓️ Planned – Milestone 4 |
 
 ### 4.1 Approval queue — actual response

@@ -1,6 +1,6 @@
 # Workflow Design – Enterprise Procurement System
 
-**Owner:** Tejas (Role 3 – Workflow design)
+**Owner:** Teja (Role 3 – Workflow design)
 
 This document describes how a purchase request moves through the system, from the moment an employee raises it until a purchase order is closed. It covers the requisition lifecycle, the purchase order lifecycle, the approval sequence and the routing rules.
 

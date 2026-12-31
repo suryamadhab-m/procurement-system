@@ -21,12 +21,14 @@
 | **Milestone 2** | ✅ Done | Suppliers, requisitions, 3-level approval workflow, users / audit / notifications |
 | **Milestone 3** | ✅ Done | Purchase orders, reporting, React frontend and integration |
 | **Milestone 4** | ✅ Done | Automatic supplier selection and PO, supplier portal, live dashboard, JWT + email OTP, Docker |
+| **Final phase** | ✅ Done | Complaints, invoices and payments, returns, quotations (RFQ), PO chat, Admin users screen, supplier reject → [details](#-added-in-the-final-phase) |
 
 ### 📚 Quick links
 
 - ➡️ **Milestone 2 summary:** [`milestone2-summary.md`](docs/milestone2/milestone2-summary.md)
 - ➡️ **Milestone 3 summary:** [`milestone3-summary.md`](docs/milestone3/milestone3-summary.md)
 - ➡️ **Milestone 4 summary:** [`milestone4-summary.md`](docs/milestone4/milestone4-summary.md)
+- ➡️ **Final-phase additions:** [`mentor-additions.md`](docs/milestone4/mentor-additions.md)
 - ➡️ **User guide:** [`user-guide.md`](docs/milestone4/user-guide.md)
 - ➡️ **Purchase Request APIs** (Milestone 1 task): [`purchase-request-module.md`](docs/purchase-request-module.md)
 
@@ -101,19 +103,19 @@ spring.datasource.password=${DB_PASSWORD:root}
 
 Right-click `ProcurementApplication.java` and choose **Run**. On startup:
 
-- `schema.sql` creates all **22 tables**.
+- `schema.sql` creates all **32 tables**.
 - `data.sql` loads roles, departments, categories, approval rules and budgets.
 
 Then open:
 
 | URL | What you should see |
 |---|---|
-| <http://localhost:8080/api/system/status> | `"schemaReady": true`, `"tablesPresent": "22/22"` |
+| <http://localhost:8080/api/system/status> | `"schemaReady": true`, `"tablesPresent": "32/32"` |
 | <http://localhost:8080/swagger-ui.html> | Swagger UI with the available APIs |
 | <http://localhost:8080/api/master/departments> | 5 departments read through Hibernate |
 | <http://localhost:8080/actuator/health> | `"status": "UP"` |
 
-In MySQL Workbench, `procurement_db` will show all 22 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
+In MySQL Workbench, `procurement_db` will show all 32 tables. To get an ER diagram for your documentation, use **Database → Reverse Engineer**.
 
 ### 🧪 No MySQL yet?
 
@@ -196,7 +198,7 @@ docs/
 
 ---
 
-## 🗄️ Database at a glance (22 tables)
+## 🗄️ Database at a glance (32 tables)
 
 | Group | Tables |
 |---|---|
@@ -206,6 +208,8 @@ docs/
 | 📦 Module 3 – Purchase orders | `purchase_orders`, `po_items`, `po_status_history`, `supplier_performance` |
 | 🔔 Module 5 – Audit & alerts | `audit_logs`, `notifications` |
 | 🤖 Milestone 4 – Catalog, supplier logins, OTP | `supplier_products`, `supplier_users`, `otp_codes` |
+| 🧾 Final phase – payments, returns, quotations | `invoices`, `goods_returns`, `rfqs`, `rfq_quotes`, `rfq_quote_lines` |
+| 💬 Final phase – complaints, chat, settings | `complaints`, `po_messages`, `supplier_exit_requests`, `approval_delegations`, `app_settings` |
 | 📝 Purchase Request module (built) | `purchase_requests` |
 
 > [!NOTE]
@@ -218,7 +222,7 @@ docs/
 | Module | Owner | Base path | Guide |
 |---|---|---|---|
 | Supplier management | Shahiti | `/api/suppliers`, `/api/categories` | [`supplier-management.md`](docs/milestone2/supplier-management.md) |
-| Requisition workflow | Tejas | `/api/requisitions` | [`requisition-workflow.md`](docs/milestone2/requisition-workflow.md) |
+| Requisition workflow | Teja | `/api/requisitions` | [`requisition-workflow.md`](docs/milestone2/requisition-workflow.md) |
 | Approval engine and APIs | Surya | `/api/approvals`, `/api/requisitions/{id}/approval-history` | [`approval-engine.md`](docs/milestone2/approval-engine.md), [`approval-api.md`](docs/milestone2/approval-api.md) |
 | Users, audit log, notifications | Amar | `/api/users`, `/api/admin/users`, `/api/audit-logs`, `/api/notifications` | [`users-audit-notifications.md`](docs/milestone2/users-audit-notifications.md) |
 
@@ -253,11 +257,11 @@ Milestone 3 extends the procurement workflow with **purchase-order processing, g
 | Purchase orders | Surya | Create purchase orders from approved requisitions and retrieve purchase-order details |
 | Purchase-order lifecycle | Shahiti | Send, confirm, receive goods, partial/full delivery, close and cancel purchase orders |
 | Supplier evaluation | Shahiti | Record supplier performance after delivery |
-| Dashboard and reports | Tejas | Spend, budget, supplier and purchase-order reporting |
+| Dashboard and reports | Teja | Spend, budget, supplier and purchase-order reporting |
 | Requisitions and approvals UI | Amar | Requisition list, creation, detail, approval queue and approval decisions |
 | Notifications and audit UI | Amar | Notification bell, unread count, mark-as-read and audit-log search |
 | API documentation | Amar | API specification and OpenAPI export |
-| Postman collection | Tejas | End-to-end Milestone 3 collection in `postman/m3/` |
+| Postman collection | Teja | End-to-end Milestone 3 collection in `postman/m3/` |
 
 ### 📚 Milestone 3 documentation
 
@@ -315,8 +319,8 @@ Vite prints the frontend URL in the terminal. The default is <http://localhost:5
 | Purchase-order creation, lifecycle, receipts, evaluation and close | 🟢 Tested in the browser click-through |
 | Dashboard and report numbers matched the purchase order | 🟢 Checked |
 | Fresh-database run and Milestone 3 Postman collection | 🟢 Run after the final merge |
-| Reject / Return decisions and audit-log authorization | ⏳ Pending |
-| Report export (PDF / XLSX) and supplier-performance report | ⏳ Pending |
+| Reject / Return decisions and audit-log authorization | 🟢 Tested (`ApprovalControllerTest`, `GoodsReturnTest`, `SecurityIntegrationTest`) |
+| Report export (PDF / XLSX) and supplier-performance report | 🟢 Tested (`ReportControllerTest`: valid PDF and XLSX files) |
 | Full UI quality checklist (console, 1366×768, mockup match) | ⏳ Pending |
 
 > [!CAUTION]
@@ -335,10 +339,10 @@ When a requisition gets its **final approval**, the system now **chooses the bes
 | Automatic PO generation | Surya | Final approval → PO at catalog prices + 18% GST, status Sent, stock reserved |
 | Automatic supplier selection | Shahiti | Only suppliers with stock; score = 40% price + 30% rating + 20% on-time + 10% delivery time |
 | Supplier notification | Amar | Email (Mailpit in the demo) + portal notice when a PO is sent |
-| Supplier portal | Tejas | My orders: Accept → Processing → Dispatch (tracking no.) → Partial / full delivery; My catalog |
+| Supplier portal | Teja | My orders: Accept → Processing → Dispatch (tracking no.) → Partial / full delivery; My catalog |
 | Live dashboard | Amar | Open POs, delivery progress, Late badge; refreshes every 15 s |
 | Selection panel and catalog UI | Shahiti | "Why this supplier" score panel, Auto badge, catalog tab |
-| JWT sign-in, email OTP, forgot password | Surya (backend), Tejas (frontend) | 6-digit code, 5-min expiry, 5 tries, 30 s resend |
+| JWT sign-in, email OTP, forgot password | Surya (backend), Teja (frontend) | 6-digit code, 5-min expiry, 5 tries, 30 s resend |
 | Role-based API security | Shahiti | `@PreAuthorize` on every controller; suppliers see only their own orders |
 | Docker deployment | Surya | MySQL + Mailpit + backend + frontend with `docker compose up -d --build` |
 | Postman M4, tests, docs | Surya | 68-request end-to-end collection, live-orders tests, user guide, API docs, summary |
@@ -352,7 +356,11 @@ When a requisition gets its **final approval**, the system now **chooses the bes
 | Vikram Das | `vikram.das@demo.local` | Procurement officer |
 | Neha Gupta | `neha.gupta@demo.local` | Finance |
 | System Admin | `admin@demo.local` | Admin |
+| Karan Mehta | `karan.mehta@demo.local` | Manager (HR) |
+| Priya Nair | `priya.nair@demo.local` | Employee (HR) |
 | Apex IT (supplier) | `sales@apexit.demo.local` | Supplier |
+| Kalinga Office Mart (supplier) | `orders@kalingaoffice.demo.local` | Supplier |
+| Zenith Electronics (supplier) | `sales@zenith.demo.local` | Supplier |
 
 The sign-in code arrives in **Mailpit** at <http://localhost:8025>.
 
@@ -384,6 +392,26 @@ docker compose up -d --build
 - [Deployment with Docker](docs/milestone4/deployment.md)
 - [Milestone 4 Postman collection](postman/m4/README.md)
 
+### ➕ Added in the final phase
+
+| Feature | What it does |
+|---|---|
+| Complaint box | Staff and suppliers raise complaints; the category routes them to Procurement, Finance or Admin |
+| Supplier approval by Admin | Procurement registers a supplier; only Admin approves it. On approval the supplier gets a portal login and a welcome email |
+| Roles & access | A page in the app that shows what each role can do |
+| Supplier exit | A supplier asks to end the partnership; Admin approves when no orders are open |
+| Invoices and payments | Supplier invoices after delivery; Finance checks it against the PO and the goods kept, approves and records the payment. Delivery and payment receipts for everyone |
+| Deadlines, reminders, escalation, delegation | 48 h per approval level (72 h for Finance), reminder at 75%, escalation to Admin; an approver on leave can delegate |
+| Supplier selection details | "Why this supplier" score panel; suppliers without enough stock are skipped |
+| Quotations (RFQ) | When no catalog supplier fits, Procurement asks suppliers for sealed quotes and orders from the best one |
+| Inspection and returns | Reject damaged or wrong goods. The supplier issues a credit note, or sends a replacement, which goes back into "still to deliver" (10 ordered, 5 received, 1 returned → 6) |
+| Supplier can reject an order | A supplier rejects a sent PO with a reason; the order is cancelled, stock released, and the next best supplier is chosen automatically |
+| Chat on every order | Procurement and the supplier talk inside the PO |
+| Journey timeline and scorecards | Every request shows each step with who and when; suppliers get a performance scorecard |
+| Admin users screen | Admin adds users, sets roles and activates or deactivates accounts |
+
+Full details: [`mentor-additions.md`](docs/milestone4/mentor-additions.md) and the [user guide](docs/milestone4/user-guide.md).
+
 ### 🔍 Verification status
 
 | Item | Status |
@@ -391,10 +419,13 @@ docker compose up -d --build
 | Postman M4 end-to-end (OTP sign-in → approvals → auto PO → supplier portal → live dashboard → security → password reset) | 🟢 **107/107 passed** → [run summary](postman/results/m4-run-summary.png) |
 | Live-orders API tests | 🟢 7/7 passed |
 | Automatic PO in the browser (PO sent, supplier email in Mailpit, visible in the portal) | 🟢 Checked |
-| Full JUnit run, browser click-through and fresh Docker run after the final merge | ⏳ Pending |
+| Full JUnit run, browser click-through and fresh Docker run after the final merge | 🟢 Done (31 Dec 2026, after PR #80) |
+| Supplier reject and replacement returns (`ReplacementAndRejectTest`, 6 tests) | 🟢 Passed |
 
 ---
 
 ## 👏 Contributors
 
-See the milestone documentation and repository history for module ownership and implementation contributions.
+**Team:** Surya (team lead) · Shahiti · Teja · Amar
+
+See the milestone documentation and repository history for module ownership.

@@ -9,7 +9,7 @@
 |---|---|---|
 | Surya | Role 1 – Repo lead, integration & architecture | 1, 2, 7, 8 |
 | Shahiti | Role 2 – Database design | 3 |
-| Tejas | Role 3 – Workflow design | 4 |
+| Teja | Role 3 – Workflow design | 4 |
 | Vedant | Role 4 – API design | 5 |
 | Amar | Role 5 – Security & integration design | 6 |
 
@@ -85,7 +85,7 @@ The **schema review** confirms the design covers users, suppliers, workflow, pur
 ---
 
 ## 4. Workflow design
-*Owner: Tejas · Full document: [workflow-design.md](workflow-design.md)*
+*Owner: Teja · Full document: [workflow-design.md](workflow-design.md)*
 
 **Requisition lifecycle:** DRAFT → SUBMITTED → PENDING_MANAGER → PENDING_PROCUREMENT → (PENDING_FINANCE if ≥ Rs 1,00,000) → APPROVED → CONVERTED_TO_PO. At any approval level the request can be REJECTED (final) or RETURNED (back to DRAFT for edits). The requester can CANCEL before approval.
 

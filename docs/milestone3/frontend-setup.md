@@ -6,7 +6,7 @@ sand background, amber accents, Inter for text and Space Grotesk for headings.
 
 Owner: Surya (skeleton, design kit and layout, PR #21). Module screens were
 added by Amar (requisitions, approvals, audit log, notification bell),
-Shahiti (purchase orders, suppliers) and Tejas (dashboard, reports).
+Shahiti (purchase orders, suppliers) and Teja (dashboard, reports).
 
 ## Stack
 
@@ -85,14 +85,14 @@ the backend checks the same roles again on every API call.
 
 | Page | Route | Visible to | Owner |
 |---|---|---|---|
-| Dashboard | `/dashboard` | Everyone (employees see only their own data) | Tejas |
+| Dashboard | `/dashboard` | Everyone (employees see only their own data) | Teja |
 | Requisitions | `/requisitions`, `/requisitions/new`, `/requisitions/:id` | Everyone | Amar |
 | Approvals | `/approvals` | Manager, Procurement, Finance, Admin | Amar |
 | Purchase Orders | `/purchase-orders`, `/purchase-orders/new`, `/purchase-orders/:id` | Procurement, Finance, Admin | Shahiti |
 | Suppliers | `/suppliers` | Procurement, Finance, Admin | Shahiti |
-| Reports | `/reports` | Manager, Procurement, Finance, Admin | Tejas |
+| Reports | `/reports` | Manager, Procurement, Finance, Admin | Teja |
 | Audit Log | `/audit-log` | Finance, Admin | Amar |
-| Supplier portal | `/supplier/orders`, `/supplier/orders/:id`, `/supplier/catalog` | Supplier | Tejas |
+| Supplier portal | `/supplier/orders`, `/supplier/orders/:id`, `/supplier/catalog` | Supplier | Teja |
 
 The search box in the top bar sends `PO-…` numbers to `/purchase-orders?q=` and
 anything else to `/requisitions?q=`. The bell next to it shows the unread
