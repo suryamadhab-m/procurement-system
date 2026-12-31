@@ -58,7 +58,7 @@ Scenarios covered:
 |---|---|
 | Surya (team lead) | Shared foundation (entities, repositories, exceptions), approval engine and approval APIs, integration, end-to-end Postman collection, documentation, PR reviews. Also covered Vedant's planned approval API testing. |
 | Shahiti | Supplier and category module |
-| Tejas | Requisition workflow module |
+| Teja | Requisition workflow module |
 | Amar | Users, roles, audit log and notifications |
 
 ## 6. Next: Milestone 3
